@@ -246,6 +246,7 @@ final class PulseClient {
   /// Closes the client, flushing the pipeline and uninstalling integrations.
   Future<void> close() async {
     _flutterErrorIntegration?.uninstall();
+    _flutterPerformanceIntegration?.uninstall();
     await _pipeline.close();
     _breadcrumbBuffer.clear();
   }

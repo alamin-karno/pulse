@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Fixed
+
+- `pulse_dev_flutter`: slow-frame detection judges frames by build/raster time
+  instead of total span, and reports at most one aggregated breadcrumb per
+  second, so jank no longer pushes other breadcrumbs out of the trail.
+
 ### Tooling
 
 - `dev` is now the repository's default branch; `CONTRIBUTING.md` documents it.
