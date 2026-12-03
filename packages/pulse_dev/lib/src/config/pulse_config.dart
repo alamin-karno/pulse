@@ -144,6 +144,14 @@ final class PulseConfig {
   /// Defaults to `true`.
   final bool captureFlutterErrors;
 
+  /// Whether to record app lifecycle changes (resumed, inactive, hidden,
+  /// paused, detached) as `app.lifecycle` breadcrumbs.
+  ///
+  /// Only takes effect in Flutter integrations (`pulse_dev_flutter`), which
+  /// need `WidgetsFlutterBinding.ensureInitialized()` to have been called
+  /// before `Pulse.initialize`. Defaults to `true`.
+  final bool captureAppLifecycle;
+
   /// An ordered list of processors applied to every event before sanitization.
   ///
   /// Processors run in list order. A processor may return `null` to drop the
@@ -173,6 +181,7 @@ final class PulseConfig {
     this.maxBreadcrumbs = 100,
     this.captureUnhandledErrors = true,
     this.captureFlutterErrors = true,
+    this.captureAppLifecycle = true,
     this.processors = const [],
   })  : assert(maxBreadcrumbs >= 0, 'maxBreadcrumbs must be non-negative'),
         assert(maxQueueSize > 0, 'maxQueueSize must be positive'),

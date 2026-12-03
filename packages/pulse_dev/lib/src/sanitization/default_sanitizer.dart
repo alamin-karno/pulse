@@ -1,5 +1,7 @@
 import 'package:meta/meta.dart';
 
+import '../context/pulse_context.dart';
+import '../context/pulse_user.dart';
 import '../events/pulse_event.dart';
 import 'pulse_sanitization_config.dart';
 import 'pulse_sanitizer.dart';
@@ -27,6 +29,9 @@ import 'pulse_sanitizer.dart';
 /// Only structured map payloads are sanitized:
 /// - [CustomEvent.properties]
 /// - [BreadcrumbEvent.data]
+/// - [PulseContext.tags] and [PulseUser.data] on every event's context
+/// - the breadcrumbs attached to [ErrorEvent]s and [ExceptionEvent]s
+///   (each sanitized as a [BreadcrumbEvent])
 ///
 /// Free-text fields (error messages, stack traces) are **not** modified by
 /// this sanitizer. Avoid putting sensitive data in error messages.
@@ -83,15 +88,48 @@ final class DefaultSanitizer implements PulseSanitizer {
 
   @override
   PulseEvent sanitize(PulseEvent event) {
-    return switch (event) {
+    final sanitized = switch (event) {
       CustomEvent() => event.copyWithSanitizedProperties(
           _sanitizeMap(event.properties),
         ),
       BreadcrumbEvent() => event.data != null
           ? event.copyWithSanitizedData(_sanitizeMap(event.data!))
           : event,
+      ErrorEvent() => event.breadcrumbs.isEmpty
+          ? event
+          : event.copyWithBreadcrumbs(_sanitizeBreadcrumbs(event.breadcrumbs)),
+      ExceptionEvent() => event.breadcrumbs.isEmpty
+          ? event
+          : event.copyWithBreadcrumbs(_sanitizeBreadcrumbs(event.breadcrumbs)),
       _ => event,
     };
+    return _sanitizeScope(sanitized);
+  }
+
+  List<BreadcrumbEvent> _sanitizeBreadcrumbs(List<BreadcrumbEvent> crumbs) =>
+      List.unmodifiable([
+        for (final crumb in crumbs) sanitize(crumb) as BreadcrumbEvent,
+      ]);
+
+  /// Redacts the application-set scope (tags, user data) in the context.
+  PulseEvent _sanitizeScope(PulseEvent event) {
+    final context = event.context;
+    final user = context.user;
+    if (context.tags.isEmpty && (user == null || user.data.isEmpty)) {
+      return event;
+    }
+    return event.copyWithContext(
+      context.copyWithScope(
+        tags: {
+          for (final entry in context.tags.entries)
+            entry.key: _sanitizeEntry(entry.key, entry.value).toString(),
+        },
+        user: user == null || user.data.isEmpty
+            ? user
+            : user.copyWithData(_sanitizeMap(user.data)),
+        route: context.route,
+      ),
+    );
   }
 
   /// Recursively sanitizes a map, replacing sensitive values with

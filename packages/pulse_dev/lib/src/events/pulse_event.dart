@@ -104,6 +104,12 @@ sealed class PulseEvent {
   /// It can be passed directly to `jsonEncode`.
   Map<String, dynamic> toJson();
 
+  /// Returns a copy of this event with [context] replaced.
+  ///
+  /// Used by sanitizers to redact scope data (tags, user) carried in the
+  /// context without modifying the original event.
+  PulseEvent copyWithContext(PulseContext context);
+
   /// Returns a map containing the fields common to all [PulseEvent] subtypes.
   ///
   /// Subclasses call this from their [toJson] implementation and merge in

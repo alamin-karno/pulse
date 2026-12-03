@@ -83,6 +83,30 @@ final class NetworkEvent extends PulseEvent {
   }) : super(type: PulseEventType.network);
 
   @override
+  NetworkEvent copyWithContext(PulseContext context) => NetworkEvent(
+        id: id,
+        timestamp: timestamp,
+        sdkVersion: sdkVersion,
+        appVersion: appVersion,
+        environment: environment,
+        platform: platform,
+        context: context,
+        method: method,
+        url: url,
+        duration: duration,
+        success: success,
+        schemaVersion: schemaVersion,
+        statusCode: statusCode,
+        requestSize: requestSize,
+        responseSize: responseSize,
+        errorCategory: errorCategory,
+        requestHeaders: requestHeaders,
+        responseHeaders: responseHeaders,
+        requestBody: requestBody,
+        responseBody: responseBody,
+      );
+
+  @override
   Map<String, dynamic> toJson() {
     return {
       ...baseJson(),

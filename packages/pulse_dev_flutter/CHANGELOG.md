@@ -1,3 +1,31 @@
+## Unreleased
+
+### Added
+- `PulseNavigatorObserver`: records push/pop/replace/remove as `navigation`
+  breadcrumbs and keeps track of the current screen. Every event then carries it as
+  `context.route`. Route arguments are never recorded. An optional
+  `routeNameExtractor` customizes the names.
+- `Pulse.setCurrentRoute` / `Pulse.currentRoute` for navigation the observer can't
+  see.
+- App lifecycle breadcrumbs (`app.lifecycle`). These are on by default and controlled
+  by `PulseConfig.captureAppLifecycle`.
+- `Pulse.setTag`, `Pulse.removeTag` and `Pulse.setUser` attach tags and a
+  `PulseUser` (now re-exported) to every subsequent event.
+- Debug Inspector: a filter bar in the Network tab (`status:4xx`, `method:post`,
+  `host:api`, `ms:>500`, `-term`, free text), a collapsible JSON tree in event
+  details (with a raw JSON toggle), and **Copy as cURL** for network events.
+
+### Fixed
+- Network events now go through the client's single pipeline. Before, adapters sent
+  them through a separate pipeline that event observers never saw, so the Debug
+  Inspector's Network tab stayed empty. That pipeline also had its own queue.
+- `PulseClient.create` no longer builds the client twice. The Flutter error and
+  performance integrations were attached to a throwaway client, so Flutter
+  framework errors were captured without breadcrumbs and never reached the
+  Debug Inspector.
+- `Pulse.reset()` (test-only) now also uninstalls the Flutter error and lifecycle
+  hooks.
+
 ## 0.1.1
 
 ### Fixed

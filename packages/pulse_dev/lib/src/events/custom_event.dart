@@ -72,6 +72,20 @@ final class CustomEvent extends PulseEvent {
       );
 
   @override
+  CustomEvent copyWithContext(PulseContext context) => CustomEvent(
+        id: id,
+        timestamp: timestamp,
+        sdkVersion: sdkVersion,
+        appVersion: appVersion,
+        environment: environment,
+        platform: platform,
+        context: context,
+        name: name,
+        properties: properties,
+        schemaVersion: schemaVersion,
+      );
+
+  @override
   Map<String, dynamic> toJson() => {
         ...baseJson(),
         'name': name,
