@@ -276,10 +276,12 @@ final class PulseClient {
     }
   }
 
-  /// Uninstalls the Flutter error and lifecycle hooks without flushing.
+  /// Uninstalls the Flutter error, lifecycle and frame-timings hooks without
+  /// flushing.
   void uninstallIntegrations() {
     _flutterErrorIntegration?.uninstall();
     _appLifecycleIntegration?.uninstall();
+    _flutterPerformanceIntegration?.uninstall();
   }
 
   /// Closes the client, flushing the pipeline and uninstalling integrations.
