@@ -1,3 +1,21 @@
+## Unreleased
+
+### Added
+- `PulseUser`, plus `tags`, `user` and `route` on `PulseContext` (serialized
+  as `context.tags`, `context.user` and `context.route` only when set), and
+  `PulseContext.copyWithScope`.
+- `PulseEvent.copyWithContext` on every event type, and `copyWithBreadcrumbs` on
+  `ErrorEvent` / `ExceptionEvent`, so sanitizers can produce redacted copies.
+- `PulseConfig.captureAppLifecycle` (default `true`), used by `pulse_dev_flutter`.
+- `PulseNetworkObserver(contextProvider: ...)` lets each request pick up the
+  current context.
+
+### Fixed
+- `DefaultSanitizer` now sanitizes the breadcrumbs attached to `ErrorEvent`s and
+  `ExceptionEvent`s. Before, these breadcrumbs went to the transport unsanitized,
+  because they were buffered before the pipeline ran. It also redacts sensitive
+  tag keys and `PulseUser.data` in every event's context.
+
 ## 0.1.1
 
 ### Changed

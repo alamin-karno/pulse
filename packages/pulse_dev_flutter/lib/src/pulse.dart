@@ -167,6 +167,50 @@ abstract final class Pulse {
     _client?.track(name, properties: properties);
   }
 
+  /// Sets a tag that is attached to every subsequent event's
+  /// `context.tags` (e.g. build flavor, tenant, experiment group).
+  ///
+  /// Setting an existing [key] overwrites it. Keys matching sensitive
+  /// patterns (`token`, `password`, …) are redacted by the sanitizer.
+  ///
+  /// ```dart
+  /// Pulse.setTag('flavor', 'staging');
+  /// ```
+  static void setTag(String key, String value) {
+    _client?.setTag(key, value);
+  }
+
+  /// Removes a tag previously set with [setTag]. No-op if absent.
+  static void removeTag(String key) {
+    _client?.removeTag(key);
+  }
+
+  /// Sets the user attached to every subsequent event's `context.user`.
+  ///
+  /// Pass `null` (e.g. on sign-out) to clear it. Pulse never collects user
+  /// data by itself; prefer an opaque [PulseUser.id] over personal data.
+  ///
+  /// ```dart
+  /// Pulse.setUser(const PulseUser(id: 'u_42', data: {'plan': 'pro'}));
+  /// ```
+  static void setUser(PulseUser? user) {
+    _client?.setUser(user);
+  }
+
+  /// Sets the name of the screen currently shown; attached to every
+  /// subsequent event as `context.route`.
+  ///
+  /// `PulseNavigatorObserver` calls this automatically. Call it yourself for
+  /// navigation the observer can't see (tabs, page views, custom routers).
+  /// Pass `null` to clear it.
+  static void setCurrentRoute(String? route) {
+    _client?.setCurrentRoute(route);
+  }
+
+  /// The current route name, or `null` if none is set or the SDK is not
+  /// initialized.
+  static String? get currentRoute => _client?.currentRoute;
+
   /// Tracks a custom performance transaction.
   ///
   /// ```dart
@@ -241,6 +285,7 @@ abstract final class Pulse {
   /// For use in tests only. Equivalent to calling [close] but synchronous.
   @visibleForTesting
   static void reset() {
+    _client?.uninstallIntegrations();
     _client = null;
   }
 }

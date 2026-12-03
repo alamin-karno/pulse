@@ -15,24 +15,29 @@ class PulseNetworkObserver {
   final PulseConfig _config;
   final EventPipeline _pipeline;
   final String _platform;
-  final PulseContext _context;
+  final PulseContext Function() _contextProvider;
   final IdGenerator _idGenerator;
   final Clock _clock;
   final Random _random;
 
   /// Creates a [PulseNetworkObserver] linked to a configuration and pipeline.
+  ///
+  /// [context] is attached to every captured event. Pass [contextProvider]
+  /// instead when the context changes over time (e.g. current route, tags,
+  /// user); it is called once per captured request and takes precedence.
   PulseNetworkObserver({
     required PulseConfig config,
     required EventPipeline pipeline,
     required String platform,
     required PulseContext context,
+    PulseContext Function()? contextProvider,
     IdGenerator? idGenerator,
     Clock? clock,
     Random? random,
   })  : _config = config,
         _pipeline = pipeline,
         _platform = platform,
-        _context = context,
+        _contextProvider = contextProvider ?? (() => context),
         _idGenerator = idGenerator ?? const UuidGenerator(),
         _clock = clock ?? const SystemClock(),
         _random = random ?? Random();
@@ -74,7 +79,7 @@ class PulseNetworkObserver {
       appVersion: _config.release,
       environment: _config.environment,
       platform: _platform,
-      context: _context,
+      context: _contextProvider(),
       method: method,
       url: sanitizedUrl,
       duration: duration,

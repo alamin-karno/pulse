@@ -15,6 +15,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+- **pulse_dev_flutter**: `PulseNavigatorObserver` (navigation breadcrumbs, and
+  the current route on every event), app lifecycle breadcrumbs, `Pulse.setTag` /
+  `Pulse.setUser`, and a better Debug Inspector: Network filter bar, JSON tree
+  view and Copy as cURL.
+- **pulse_dev**: `PulseUser`, plus tags, user and route on `PulseContext`.
+
+### Fixed
+
+- **pulse_dev_flutter**: network events and Flutter framework errors now reach the
+  Debug Inspector, and Flutter errors carry breadcrumbs again.
+- **pulse_dev**: breadcrumbs attached to errors and exceptions are now sanitized.
+
 ### Tooling
 
 - `dev` is now the repository's default branch; `CONTRIBUTING.md` documents it.

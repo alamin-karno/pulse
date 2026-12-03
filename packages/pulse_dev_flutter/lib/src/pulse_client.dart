@@ -4,6 +4,7 @@ import 'package:pulse_dev/pulse_dev.dart';
 
 import '../pulse_dev_flutter.dart' show Pulse;
 import 'context/flutter_context_collector.dart';
+import 'integrations/app_lifecycle_integration.dart';
 import 'integrations/flutter_error_integration.dart';
 import 'performance/flutter_performance_integration.dart';
 import 'pulse.dart' show Pulse;
@@ -40,27 +41,63 @@ final class PulseClient {
         _context = context,
         _flutterErrorIntegration = flutterErrorIntegration,
         _flutterPerformanceIntegration = flutterPerformanceIntegration,
-        _networkObserver = PulseNetworkObserver(
-          config: config,
-          pipeline: EventPipeline.fromConfig(config),
-          platform: kIsWeb
-              ? PulsePlatform.web
-              : (context.osName?.toLowerCase() ?? PulsePlatform.unknown),
-          context: context,
-          idGenerator: idGenerator,
-          clock: clock,
-        ),
-        _random = random ?? Random();
+        _random = random ?? Random() {
+    // Network events share this client's pipeline (and therefore its
+    // observers, queue and transport) and pick up the current scope.
+    _networkObserver = PulseNetworkObserver(
+      config: config,
+      pipeline: _pipeline,
+      platform: _platform,
+      context: context,
+      contextProvider: () => _scopedContext,
+      idGenerator: idGenerator,
+      clock: clock,
+    );
+  }
   final PulseConfig _config;
   final EventPipeline _pipeline;
   final BreadcrumbBuffer _breadcrumbBuffer;
   final Clock _clock;
   final IdGenerator _idGenerator;
   final PulseContext _context;
-  final FlutterErrorIntegration? _flutterErrorIntegration;
-  final FlutterPerformanceIntegration? _flutterPerformanceIntegration;
-  final PulseNetworkObserver _networkObserver;
+  FlutterErrorIntegration? _flutterErrorIntegration;
+  FlutterPerformanceIntegration? _flutterPerformanceIntegration;
+  AppLifecycleIntegration? _appLifecycleIntegration;
+  late final PulseNetworkObserver _networkObserver;
   final Random _random;
+
+  // ── Scope (tags, user, current route) ───────────────────────────────────
+  final Map<String, String> _tags = {};
+  PulseUser? _user;
+  String? _route;
+
+  /// The device/app context merged with the current scope.
+  PulseContext get _scopedContext => _context.copyWithScope(
+        tags: Map.unmodifiable(_tags),
+        user: _user,
+        route: _route,
+      );
+
+  /// The current route name, as last set by [setCurrentRoute].
+  String? get currentRoute => _route;
+
+  /// The current tags (unmodifiable snapshot).
+  Map<String, String> get tags => Map.unmodifiable(_tags);
+
+  /// The current user, as last set by [setUser].
+  PulseUser? get user => _user;
+
+  /// Sets (or overwrites) a tag attached to every subsequent event.
+  void setTag(String key, String value) => _tags[key] = value;
+
+  /// Removes a tag. No-op if it was not set.
+  void removeTag(String key) => _tags.remove(key);
+
+  /// Sets the user attached to subsequent events; `null` clears it.
+  void setUser(PulseUser? user) => _user = user;
+
+  /// Sets the current route/screen name; `null` clears it.
+  void setCurrentRoute(String? route) => _route = route;
 
   /// The active performance integration, if enabled.
   FlutterPerformanceIntegration? get flutterPerformanceIntegration =>
@@ -74,29 +111,25 @@ final class PulseClient {
       appVersion: config.release,
     );
 
+    // Integrations must hold a reference to the *same* client that the
+    // facade uses, so its pipeline observers and breadcrumbs apply.
     final client = PulseClient(config: config, context: context);
 
-    FlutterErrorIntegration? flutterErrorIntegration;
     if (config.captureFlutterErrors) {
-      flutterErrorIntegration = FlutterErrorIntegration(client);
-      flutterErrorIntegration.install();
+      client._flutterErrorIntegration = FlutterErrorIntegration(client)
+        ..install();
     }
 
-    FlutterPerformanceIntegration? flutterPerformanceIntegration;
     if (config.performance.enabled) {
-      flutterPerformanceIntegration =
-          FlutterPerformanceIntegration(config, client);
-      flutterPerformanceIntegration.install();
+      client._flutterPerformanceIntegration =
+          FlutterPerformanceIntegration(config, client)..install();
     }
 
-    if (flutterErrorIntegration != null ||
-        flutterPerformanceIntegration != null) {
-      return PulseClient(
-        config: config,
-        context: context,
-        flutterErrorIntegration: flutterErrorIntegration,
-        flutterPerformanceIntegration: flutterPerformanceIntegration,
-      );
+    if (config.captureAppLifecycle) {
+      client._appLifecycleIntegration = AppLifecycleIntegration(
+        client,
+        logger: config.logger,
+      )..install();
     }
 
     return client;
@@ -130,7 +163,7 @@ final class PulseClient {
         appVersion: _config.release,
         environment: _config.environment,
         platform: _platform,
-        context: _context,
+        context: _scopedContext,
         exceptionType: exception.runtimeType.toString(),
         message: exception.toString(),
         stackTrace: stackTrace,
@@ -161,7 +194,7 @@ final class PulseClient {
         appVersion: _config.release,
         environment: _config.environment,
         platform: _platform,
-        context: _context,
+        context: _scopedContext,
         errorType: error.runtimeType.toString(),
         message: error.toString(),
         stackTrace: stackTrace,
@@ -196,7 +229,7 @@ final class PulseClient {
         appVersion: _config.release,
         environment: _config.environment,
         platform: _platform,
-        context: _context,
+        context: _scopedContext,
         message: message,
         category: category,
         level: level,
@@ -227,7 +260,7 @@ final class PulseClient {
         appVersion: _config.release,
         environment: _config.environment,
         platform: _platform,
-        context: _context,
+        context: _scopedContext,
         name: name,
         properties: properties ?? const {},
       );
@@ -243,9 +276,15 @@ final class PulseClient {
     }
   }
 
+  /// Uninstalls the Flutter error and lifecycle hooks without flushing.
+  void uninstallIntegrations() {
+    _flutterErrorIntegration?.uninstall();
+    _appLifecycleIntegration?.uninstall();
+  }
+
   /// Closes the client, flushing the pipeline and uninstalling integrations.
   Future<void> close() async {
-    _flutterErrorIntegration?.uninstall();
+    uninstallIntegrations();
     await _pipeline.close();
     _breadcrumbBuffer.clear();
   }
@@ -271,10 +310,8 @@ final class PulseClient {
       name: name,
       config: _config,
       pipeline: _pipeline,
-      platform: kIsWeb
-          ? PulsePlatform.web
-          : (_context.osName?.toLowerCase() ?? PulsePlatform.unknown),
-      context: _context,
+      platform: _platform,
+      context: _scopedContext,
       idGenerator: _idGenerator,
       clock: _clock,
     );

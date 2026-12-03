@@ -37,6 +37,7 @@ export 'package:pulse_dev/pulse_dev.dart'
         // Context
         PulseContext,
         PulsePlatform,
+        PulseUser,
         // Network
         PulseNetworkConfig,
         PulseNetworkObserver,
@@ -72,6 +73,9 @@ export 'package:pulse_dev/pulse_dev.dart'
 
 // ── UI Components ────────────────────────────────────────────────────────
 export 'src/inspector/pulse_inspector_widget.dart';
+
+// ── Integrations ───────────────────────────────────────────────────────
+export 'src/integrations/pulse_navigator_observer.dart';
 
 // ── Public facade ──────────────────────────────────────────────────────────
 export 'src/pulse.dart';

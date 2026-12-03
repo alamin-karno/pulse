@@ -118,6 +118,20 @@ Pulse.addBreadcrumb(
 );
 ```
 
+Navigation and lifecycle are recorded for you. Add the observer, and every
+event (errors included) carries the current screen as `context.route`:
+
+```dart
+MaterialApp(navigatorObservers: [PulseNavigatorObserver()]);
+```
+
+Attach tags and the user to every subsequent event:
+
+```dart
+Pulse.setTag('flavor', 'staging');
+Pulse.setUser(const PulseUser(id: 'u_42'));
+```
+
 ### 4. Track custom events
 
 ```dart
@@ -193,6 +207,9 @@ MaterialApp(
 ```
 
 Tap the floating `Pulse` button to view your captured errors, network requests, breadcrumbs, and performance spans in real-time.
+The Network tab can be filtered (`status:4xx ms:>500 host:api -health`), event
+details open as a collapsible JSON tree, and network requests can be copied as
+cURL commands.
 
 ---
 

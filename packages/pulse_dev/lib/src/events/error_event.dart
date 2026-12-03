@@ -47,6 +47,41 @@ final class ErrorEvent extends PulseEvent {
   }) : super(type: PulseEventType.error);
 
   @override
+  ErrorEvent copyWithContext(PulseContext context) => ErrorEvent(
+        id: id,
+        timestamp: timestamp,
+        sdkVersion: sdkVersion,
+        appVersion: appVersion,
+        environment: environment,
+        platform: platform,
+        context: context,
+        errorType: errorType,
+        message: message,
+        breadcrumbs: breadcrumbs,
+        stackTrace: stackTrace,
+        schemaVersion: schemaVersion,
+      );
+
+  /// Returns a copy of this event with [breadcrumbs] replaced.
+  ///
+  /// Used by sanitizers to redact the attached breadcrumb trail.
+  ErrorEvent copyWithBreadcrumbs(List<BreadcrumbEvent> breadcrumbs) =>
+      ErrorEvent(
+        id: id,
+        timestamp: timestamp,
+        sdkVersion: sdkVersion,
+        appVersion: appVersion,
+        environment: environment,
+        platform: platform,
+        context: context,
+        errorType: errorType,
+        message: message,
+        breadcrumbs: breadcrumbs,
+        stackTrace: stackTrace,
+        schemaVersion: schemaVersion,
+      );
+
+  @override
   Map<String, dynamic> toJson() => {
         ...baseJson(),
         'error_type': errorType,

@@ -86,6 +86,22 @@ final class BreadcrumbEvent extends PulseEvent {
       );
 
   @override
+  BreadcrumbEvent copyWithContext(PulseContext context) => BreadcrumbEvent(
+        id: id,
+        timestamp: timestamp,
+        sdkVersion: sdkVersion,
+        appVersion: appVersion,
+        environment: environment,
+        platform: platform,
+        context: context,
+        message: message,
+        category: category,
+        level: level,
+        data: data,
+        schemaVersion: schemaVersion,
+      );
+
+  @override
   Map<String, dynamic> toJson() => {
         ...baseJson(),
         'message': message,

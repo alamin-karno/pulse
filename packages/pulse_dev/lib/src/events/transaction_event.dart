@@ -73,6 +73,22 @@ class TransactionEvent extends PulseEvent {
   }) : super(type: PulseEventType.transaction);
 
   @override
+  TransactionEvent copyWithContext(PulseContext context) => TransactionEvent(
+        id: id,
+        timestamp: timestamp,
+        sdkVersion: sdkVersion,
+        appVersion: appVersion,
+        environment: environment,
+        platform: platform,
+        context: context,
+        name: name,
+        duration: duration,
+        schemaVersion: schemaVersion,
+        status: status,
+        spans: spans,
+      );
+
+  @override
   Map<String, dynamic> toJson() {
     final json = baseJson();
     json.addAll({

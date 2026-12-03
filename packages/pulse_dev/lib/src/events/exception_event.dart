@@ -60,6 +60,43 @@ final class ExceptionEvent extends PulseEvent {
   }) : super(type: PulseEventType.exception);
 
   @override
+  ExceptionEvent copyWithContext(PulseContext context) => ExceptionEvent(
+        id: id,
+        timestamp: timestamp,
+        sdkVersion: sdkVersion,
+        appVersion: appVersion,
+        environment: environment,
+        platform: platform,
+        context: context,
+        exceptionType: exceptionType,
+        message: message,
+        breadcrumbs: breadcrumbs,
+        handled: handled,
+        stackTrace: stackTrace,
+        schemaVersion: schemaVersion,
+      );
+
+  /// Returns a copy of this event with [breadcrumbs] replaced.
+  ///
+  /// Used by sanitizers to redact the attached breadcrumb trail.
+  ExceptionEvent copyWithBreadcrumbs(List<BreadcrumbEvent> breadcrumbs) =>
+      ExceptionEvent(
+        id: id,
+        timestamp: timestamp,
+        sdkVersion: sdkVersion,
+        appVersion: appVersion,
+        environment: environment,
+        platform: platform,
+        context: context,
+        exceptionType: exceptionType,
+        message: message,
+        breadcrumbs: breadcrumbs,
+        handled: handled,
+        stackTrace: stackTrace,
+        schemaVersion: schemaVersion,
+      );
+
+  @override
   Map<String, dynamic> toJson() => {
         ...baseJson(),
         'exception_type': exceptionType,
