@@ -219,7 +219,7 @@ PulseConfig(
   performance: PulsePerformanceConfig(        // Optional performance config
     enabled: true,
     sampleRate: 0.1,                          // sample 10% of transactions
-    detectSlowOperations: true,
+    detectSlowOperations: true,               // throttled slow-frame breadcrumbs
   ),
   transport: MyCustomTransport(),             // bring your own transport
   sanitizer: MyCustomSanitizer(),             // bring your own sanitizer

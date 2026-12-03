@@ -1,3 +1,19 @@
+## Unreleased
+
+### Fixed
+- Slow-frame detection no longer floods the breadcrumb buffer. A frame is now
+  slow only when its build or raster time exceeds
+  `PulsePerformanceConfig.slowOperationThreshold`. Its total span, which
+  includes waiting for vsync, is no longer used, because on a display or
+  simulator refreshing slightly below 60 Hz it flagged every frame. Slow frames
+  are reported as at most one `ui.performance` breadcrumb per second: the first
+  one immediately, later ones combined into `Slow frames detected (N)`, whose
+  data holds `frames`, the worst `build_ms` / `raster_ms` / `duration_ms`, and
+  `budget_ms`. Previously ~100 breadcrumbs in 15 s pushed navigation, lifecycle
+  and user breadcrumbs out of the trail.
+- `PulseClient.close()` now also removes the frame-timings hook, so a closed
+  client stops recording slow frames.
+
 ## 0.1.1
 
 ### Fixed
