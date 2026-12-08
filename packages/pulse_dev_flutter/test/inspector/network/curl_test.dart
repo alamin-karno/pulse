@@ -55,4 +55,22 @@ void main() {
   test('empty string body is omitted', () {
     expect(buildCurlCommand(_net(body: '')), isNot(contains('--data-raw')));
   });
+
+  test('a sanitized event copies with secrets redacted', () {
+    const sanitizer = DefaultSanitizer();
+    final event = sanitizer.sanitize(_net(
+      method: 'POST',
+      url: 'https://api.example.com/login',
+      headers: {'Authorization': 'Bearer abc', 'Accept': '*/*'},
+      body: '{"user":"jo","password":"hunter2"}',
+    )) as NetworkEvent;
+
+    final cmd = buildCurlCommand(event);
+
+    expect(cmd, contains("-H 'Authorization: [REDACTED]'"));
+    expect(cmd, contains("-H 'Accept: */*'"));
+    expect(cmd, contains('"password":"[REDACTED]"'));
+    expect(cmd, isNot(contains('Bearer abc')));
+    expect(cmd, isNot(contains('hunter2')));
+  });
 }

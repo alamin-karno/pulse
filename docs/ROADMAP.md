@@ -37,11 +37,10 @@ be pulled into GitHub issues.
 - ~~A few public API members were undocumented~~ — **Fixed**: `PulseTransaction.create`,
   `PulseInspector`'s constructor, and `PulseDioInterceptor`'s constructor/overrides now
   have dartdoc.
-- **Still open**: `NetworkEvent` headers and bodies are not sanitized by
-  `DefaultSanitizer`. `DefaultSanitizer.sanitizeHeaders` exists but nothing calls it.
-  With `PulseNetworkConfig.captureHeaders: true`, an `Authorization` header reaches
-  the transport (and the inspector's Copy as cURL) as-is. Only query parameters in
-  `redactQueryParameters` are redacted. Fix in a `bugfix/*` branch.
+- **Done (Unreleased)**: `DefaultSanitizer` now sanitizes `NetworkEvent` headers
+  (`redactedHeaders` plus sensitive key patterns) and bodies (maps, lists, JSON
+  and form-encoded strings), so with `captureHeaders` / `captureBody` on, secrets
+  no longer reach the transport, observers or the inspector's Copy as cURL.
 - **Still open**: `PulseEventObserver` is not re-exported from `pulse_dev_flutter`,
   although `Pulse.addEventObserver` takes one. Consumers must import `pulse_dev`
   directly.

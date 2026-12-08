@@ -279,4 +279,189 @@ void main() {
       expect(sanitized.breadcrumbs.single.data!['password'], '[REDACTED]');
     });
   });
+
+  group('DefaultSanitizer — NetworkEvent', () {
+    test('redacts the default sensitive headers case-insensitively', () {
+      final event = EventFactory.networkEvent(
+        requestHeaders: {
+          'Authorization': 'Bearer abc',
+          'cookie': 'sid=1',
+          'X-API-KEY': 'k',
+          'Content-Type': 'application/json',
+        },
+        responseHeaders: {'Set-Cookie': 'sid=2', 'Server': 'nginx'},
+      );
+
+      final out = sanitizer.sanitize(event) as NetworkEvent;
+
+      expect(out.requestHeaders, {
+        'Authorization': '[REDACTED]',
+        'cookie': '[REDACTED]',
+        'X-API-KEY': '[REDACTED]',
+        'Content-Type': 'application/json',
+      });
+      expect(out.responseHeaders, {
+        'Set-Cookie': '[REDACTED]',
+        'Server': 'nginx',
+      });
+    });
+
+    test('redacts headers whose names match a sensitive key pattern', () {
+      final event = EventFactory.networkEvent(requestHeaders: {
+        'X-Auth-Token': 't',
+        'Proxy-Authorization': 'Basic x',
+        'X-Client-Secret': 's',
+        'Accept': '*/*',
+      });
+
+      final out = sanitizer.sanitize(event) as NetworkEvent;
+
+      expect(out.requestHeaders!['X-Auth-Token'], '[REDACTED]');
+      expect(out.requestHeaders!['Proxy-Authorization'], '[REDACTED]');
+      expect(out.requestHeaders!['X-Client-Secret'], '[REDACTED]');
+      expect(out.requestHeaders!['Accept'], '*/*');
+    });
+
+    test('honours configured redactedHeaders and redactedValue', () {
+      const sanitizer = DefaultSanitizer(
+        config: PulseSanitizationConfig(
+          redactedHeaders: {'X-Tenant'},
+          redactedValue: '***',
+        ),
+      );
+      final event = EventFactory.networkEvent(requestHeaders: {
+        'x-tenant': 'acme',
+        'Authorization': 'Bearer abc',
+      });
+
+      final out = sanitizer.sanitize(event) as NetworkEvent;
+
+      expect(out.requestHeaders!['x-tenant'], '***');
+      // Still caught by the sensitive key patterns.
+      expect(out.requestHeaders!['Authorization'], '***');
+    });
+
+    test('redacts sensitive fields in map and list bodies, recursively', () {
+      final event = EventFactory.networkEvent(
+        requestBody: {
+          'username': 'jo',
+          'password': 'hunter2',
+          'card': {'card_number': '4111', 'brand': 'visa'},
+        },
+        responseBody: [
+          {'id': 1, 'access_token': 'a'},
+        ],
+      );
+
+      final out = sanitizer.sanitize(event) as NetworkEvent;
+
+      expect(out.requestBody, {
+        'username': 'jo',
+        'password': '[REDACTED]',
+        'card': {'card_number': '[REDACTED]', 'brand': 'visa'},
+      });
+      expect(out.responseBody, [
+        {'id': 1, 'access_token': '[REDACTED]'},
+      ]);
+    });
+
+    test('sanitizes maps that are not typed Map<String, dynamic>', () {
+      final body = <dynamic, dynamic>{'token': 't', 'ok': true};
+      final event = EventFactory.networkEvent(responseBody: body);
+
+      final out = sanitizer.sanitize(event) as NetworkEvent;
+
+      expect(out.responseBody, {'token': '[REDACTED]', 'ok': true});
+    });
+
+    test('decodes, sanitizes and re-encodes JSON string bodies', () {
+      final event = EventFactory.networkEvent(
+        requestBody: '{"email": "a@b.c", "password": "hunter2"}',
+        responseBody: ' [{"refresh_token": "r"}]',
+      );
+
+      final out = sanitizer.sanitize(event) as NetworkEvent;
+
+      expect(out.requestBody, '{"email":"a@b.c","password":"[REDACTED]"}');
+      expect(out.responseBody, '[{"refresh_token":"[REDACTED]"}]');
+    });
+
+    test('keeps a JSON body byte-for-byte when nothing is redacted', () {
+      const body = '{\n  "hello": "world"\n}';
+      final event = EventFactory.networkEvent(responseBody: body);
+
+      final out = sanitizer.sanitize(event) as NetworkEvent;
+
+      expect(out.responseBody, same(body));
+    });
+
+    test('redacts sensitive values in form-encoded bodies', () {
+      final event = EventFactory.networkEvent(
+        requestBody: 'grant_type=password&username=jo%40x.com'
+            '&password=p%26ss&client_secret=s',
+      );
+
+      final out = sanitizer.sanitize(event) as NetworkEvent;
+
+      expect(
+        out.requestBody,
+        'grant_type=password&username=jo%40x.com'
+        '&password=[REDACTED]&client_secret=[REDACTED]',
+      );
+    });
+
+    test('applies string patterns to other text bodies', () {
+      final sanitizer = DefaultSanitizer(
+        config: PulseSanitizationConfig(
+          stringRedactionPatterns: [RegExp(r'\d{4}-\d{4}-\d{4}-\d{4}')],
+        ),
+      );
+      final event = EventFactory.networkEvent(
+        requestBody: 'card 4111-1111-1111-1111 please',
+        responseBody: '{not json: 4111-1111-1111-1111',
+      );
+
+      final out = sanitizer.sanitize(event) as NetworkEvent;
+
+      expect(out.requestBody, 'card [REDACTED] please');
+      expect(out.responseBody, '{not json: [REDACTED]');
+    });
+
+    test('keeps every other field and leaves the original event unchanged', () {
+      final event = EventFactory.networkEvent(
+        requestHeaders: {'Authorization': 'Bearer abc'},
+        requestBody: {'password': 'p'},
+      );
+
+      final out = sanitizer.sanitize(event) as NetworkEvent;
+
+      expect(out.id, event.id);
+      expect(out.method, event.method);
+      expect(out.url, event.url);
+      expect(out.statusCode, event.statusCode);
+      expect(out.duration, event.duration);
+      expect(out.requestSize, event.requestSize);
+      expect(out.responseSize, event.responseSize);
+      expect(out.context, event.context);
+      expect(event.requestHeaders!['Authorization'], 'Bearer abc');
+      expect(event.requestBody, {'password': 'p'});
+    });
+
+    test('returns the same event when nothing was captured', () {
+      final event = EventFactory.networkEvent();
+      expect(sanitizer.sanitize(event), same(event));
+    });
+
+    test('sanitized event serializes without secrets', () {
+      final event = EventFactory.networkEvent(
+        requestHeaders: {'Authorization': 'Bearer abc'},
+        requestBody: '{"password":"hunter2"}',
+      );
+
+      final json = sanitizer.sanitize(event).toJson().toString();
+
+      expect(json, isNot(contains('Bearer abc')));
+      expect(json, isNot(contains('hunter2')));
+    });
+  });
 }

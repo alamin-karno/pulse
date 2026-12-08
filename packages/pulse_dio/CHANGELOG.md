@@ -1,3 +1,10 @@
+## Unreleased
+
+### Documentation
+- README: with `captureHeaders` / `captureBody` on, sensitive headers and body
+  fields are now redacted by `pulse_dev`'s sanitizer (they were described as
+  never captured, which was not accurate).
+
 ## 0.1.1
 
 ### Changed

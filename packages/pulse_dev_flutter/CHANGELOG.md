@@ -35,6 +35,10 @@
   data holds `frames`, the worst `build_ms` / `raster_ms` / `duration_ms`, and
   `budget_ms`. Previously ~100 breadcrumbs in 15 s pushed navigation, lifecycle
   and user breadcrumbs out of the trail.
+- Debug Inspector: network details and **Copy as cURL** no longer show
+  `Authorization`, cookies or other secrets when `captureHeaders` /
+  `captureBody` are on; they show `[REDACTED]` (via the `pulse_dev` sanitizer
+  fix).
 - `PulseClient.close()` and `Pulse.reset()` now also remove the frame-timings
   hook, so a closed client stops recording slow frames.
 
