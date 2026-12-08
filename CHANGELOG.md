@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **pulse_dev_flutter**: network events and Flutter framework errors now reach the
   Debug Inspector, and Flutter errors carry breadcrumbs again.
 - **pulse_dev**: breadcrumbs attached to errors and exceptions are now sanitized.
+- **pulse_dev_flutter**: slow-frame detection judges frames by build/raster time
+  instead of total span, and reports at most one aggregated breadcrumb per
+  second, so jank no longer pushes other breadcrumbs out of the trail.
 
 ### Tooling
 

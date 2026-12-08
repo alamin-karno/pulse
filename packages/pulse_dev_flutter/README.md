@@ -245,6 +245,13 @@ PulseConfig(
 )
 ```
 
+**Slow frames.** With `detectSlowOperations`, a frame is slow when its build
+or raster time exceeds `slowOperationThreshold` (default 16 ms). Slow frames are
+recorded as `ui.performance` breadcrumbs, at most one per second. A burst of jank
+becomes a single `Slow frames detected (N)` breadcrumb carrying the frame count
+and the worst build and raster times, so it doesn't push other breadcrumbs out
+of the trail.
+
 ---
 
 ## Safe Failure Guarantee
