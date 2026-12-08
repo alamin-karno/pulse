@@ -40,22 +40,27 @@ final class NetworkEvent extends PulseEvent {
 
   /// The request HTTP headers.
   ///
-  /// Only populated if explicitly enabled in configuration.
+  /// Only populated if explicitly enabled in configuration. Sensitive headers
+  /// (such as `Authorization` and `Cookie`) are redacted by the sanitizer
+  /// before the event reaches observers or the transport.
   final Map<String, String>? requestHeaders;
 
   /// The response HTTP headers.
   ///
-  /// Only populated if explicitly enabled in configuration.
+  /// Only populated if explicitly enabled in configuration. Sensitive headers
+  /// (such as `Set-Cookie`) are redacted by the sanitizer.
   final Map<String, String>? responseHeaders;
 
   /// The request body.
   ///
-  /// Only populated if explicitly enabled in configuration and safe to capture.
+  /// Only populated if explicitly enabled in configuration. Sensitive fields
+  /// in map, list, JSON and form-encoded bodies are redacted by the sanitizer.
   final Object? requestBody;
 
   /// The response body.
   ///
-  /// Only populated if explicitly enabled in configuration and safe to capture.
+  /// Only populated if explicitly enabled in configuration. Sensitive fields
+  /// in map, list, JSON and form-encoded bodies are redacted by the sanitizer.
   final Object? responseBody;
 
   /// Creates a [NetworkEvent].
@@ -84,6 +89,40 @@ final class NetworkEvent extends PulseEvent {
 
   @override
   NetworkEvent copyWithContext(PulseContext context) => NetworkEvent(
+        id: id,
+        timestamp: timestamp,
+        sdkVersion: sdkVersion,
+        appVersion: appVersion,
+        environment: environment,
+        platform: platform,
+        context: context,
+        method: method,
+        url: url,
+        duration: duration,
+        success: success,
+        schemaVersion: schemaVersion,
+        statusCode: statusCode,
+        requestSize: requestSize,
+        responseSize: responseSize,
+        errorCategory: errorCategory,
+        requestHeaders: requestHeaders,
+        responseHeaders: responseHeaders,
+        requestBody: requestBody,
+        responseBody: responseBody,
+      );
+
+  /// Returns a copy of this [NetworkEvent] with the captured headers and
+  /// bodies replaced.
+  ///
+  /// Used internally by [DefaultSanitizer] to produce a sanitized copy
+  /// without modifying the original event. Every other field is kept.
+  NetworkEvent copyWithSanitizedPayload({
+    required Map<String, String>? requestHeaders,
+    required Map<String, String>? responseHeaders,
+    required Object? requestBody,
+    required Object? responseBody,
+  }) =>
+      NetworkEvent(
         id: id,
         timestamp: timestamp,
         sdkVersion: sdkVersion,

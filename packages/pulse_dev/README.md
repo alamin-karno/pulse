@@ -193,6 +193,12 @@ final observer = PulseNetworkObserver(
 // - package:pulse_dio  → PulseDioInterceptor
 ```
 
+When headers or bodies are captured, `DefaultSanitizer` redacts them like any
+other payload: headers listed in `PulseSanitizationConfig.redactedHeaders`
+(`authorization`, `cookie`, `set-cookie`, `x-api-key` by default) or whose
+names match a sensitive key pattern, and sensitive fields in map, list, JSON
+and form-encoded bodies.
+
 ---
 
 ## Performance Tracking

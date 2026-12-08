@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:meta/meta.dart';
 
 import '../context/pulse_context.dart';
@@ -32,9 +34,24 @@ import 'pulse_sanitizer.dart';
 /// - [PulseContext.tags] and [PulseUser.data] on every event's context
 /// - the breadcrumbs attached to [ErrorEvent]s and [ExceptionEvent]s
 ///   (each sanitized as a [BreadcrumbEvent])
+/// - [NetworkEvent] headers and bodies (see below)
 ///
 /// Free-text fields (error messages, stack traces) are **not** modified by
 /// this sanitizer. Avoid putting sensitive data in error messages.
+///
+/// ## Network events
+///
+/// - **Headers**: a header is redacted when its name is in
+///   [PulseSanitizationConfig.redactedHeaders] (case-insensitive), or when it
+///   matches a sensitive key pattern (for example `X-Auth-Token`).
+/// - **Bodies**: [Map] and [List] bodies are sanitized like any other
+///   structured payload. A [String] body that holds JSON is decoded, sanitized
+///   and re-encoded; a form-encoded string (`a=1&password=x`) has the values
+///   of sensitive keys redacted. Other strings only go through
+///   [PulseSanitizationConfig.stringRedactionPatterns]. Any other body type
+///   (for example bytes) is kept as captured.
+/// - The URL is not changed here: `PulseNetworkObserver` already redacts the
+///   query parameters listed in `PulseNetworkConfig.redactQueryParameters`.
 ///
 /// ## Custom sanitization
 ///
@@ -101,6 +118,7 @@ final class DefaultSanitizer implements PulseSanitizer {
       ExceptionEvent() => event.breadcrumbs.isEmpty
           ? event
           : event.copyWithBreadcrumbs(_sanitizeBreadcrumbs(event.breadcrumbs)),
+      NetworkEvent() => _sanitizeNetwork(event),
       _ => event,
     };
     return _sanitizeScope(sanitized);
@@ -110,6 +128,81 @@ final class DefaultSanitizer implements PulseSanitizer {
       List.unmodifiable([
         for (final crumb in crumbs) sanitize(crumb) as BreadcrumbEvent,
       ]);
+
+  NetworkEvent _sanitizeNetwork(NetworkEvent event) {
+    if (event.requestHeaders == null &&
+        event.responseHeaders == null &&
+        event.requestBody == null &&
+        event.responseBody == null) {
+      return event;
+    }
+    final requestHeaders = event.requestHeaders;
+    final responseHeaders = event.responseHeaders;
+    return event.copyWithSanitizedPayload(
+      requestHeaders:
+          requestHeaders == null ? null : sanitizeHeaders(requestHeaders),
+      responseHeaders:
+          responseHeaders == null ? null : sanitizeHeaders(responseHeaders),
+      requestBody: _sanitizeBody(event.requestBody),
+      responseBody: _sanitizeBody(event.responseBody),
+    );
+  }
+
+  /// Sanitizes a captured HTTP body.
+  Object? _sanitizeBody(Object? body) {
+    if (body is String) return _sanitizeBodyString(body);
+    return _sanitizeValue(body);
+  }
+
+  /// Matches `key=value(&key=value)*` with no whitespace.
+  static final RegExp _formEncoded =
+      RegExp(r'^[^=&\s]+=[^&\s]*(?:&[^=&\s]+=[^&\s]*)*$');
+
+  String _sanitizeBodyString(String body) {
+    final trimmed = body.trimLeft();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(body);
+      } on FormatException {
+        return _sanitizeString(body);
+      }
+      final sanitized = _sanitizeValue(decoded);
+      final reencoded = jsonEncode(sanitized);
+      // Keep the original formatting when nothing was redacted.
+      return reencoded == jsonEncode(decoded) ? body : reencoded;
+    }
+    if (_formEncoded.hasMatch(body)) {
+      return _sanitizeFormBody(body);
+    }
+    return _sanitizeString(body);
+  }
+
+  /// Redacts the values of sensitive keys in a form-encoded body, keeping
+  /// every other pair byte-for-byte.
+  String _sanitizeFormBody(String body) {
+    return body.split('&').map((pair) {
+      final separator = pair.indexOf('=');
+      final rawKey = pair.substring(0, separator);
+      final rawValue = pair.substring(separator + 1);
+      final key = _decodeFormComponent(rawKey);
+      final value = _decodeFormComponent(rawValue);
+      final sanitized = _sanitizeEntry(key, value);
+      if (sanitized == value) return pair;
+      final replacement = sanitized?.toString() ?? '';
+      return replacement == config.redactedValue
+          ? '$rawKey=$replacement'
+          : '$rawKey=${Uri.encodeQueryComponent(replacement)}';
+    }).join('&');
+  }
+
+  static String _decodeFormComponent(String component) {
+    try {
+      return Uri.decodeQueryComponent(component);
+    } on Object {
+      return component;
+    }
+  }
 
   /// Redacts the application-set scope (tags, user data) in the context.
   PulseEvent _sanitizeScope(PulseEvent event) {
@@ -178,6 +271,12 @@ final class DefaultSanitizer implements PulseSanitizer {
     if (value is Map<String, dynamic>) {
       return _sanitizeMap(value);
     }
+    if (value is Map) {
+      // e.g. a decoded network body typed Map<dynamic, dynamic>.
+      return _sanitizeMap({
+        for (final entry in value.entries) '${entry.key}': entry.value,
+      });
+    }
     if (value is List) {
       return _sanitizeList(value);
     }
@@ -197,19 +296,26 @@ final class DefaultSanitizer implements PulseSanitizer {
     );
   }
 
-  /// Abstraction for HTTP header sanitization.
+  /// Returns a copy of [headers] with sensitive values redacted.
   ///
-  /// Can be used by transport layers before sending requests.
+  /// A header is redacted when its name is in
+  /// [PulseSanitizationConfig.redactedHeaders] (case-insensitive) or matches
+  /// a sensitive key pattern. Custom callbacks and string redaction patterns
+  /// apply as for any other payload. Header names are kept as given.
+  ///
+  /// Called by [sanitize] for [NetworkEvent] headers; also usable on its own.
   Map<String, String> sanitizeHeaders(Map<String, String> headers) {
-    final redacted = <String, String>{};
-    for (final entry in headers.entries) {
-      final keyLower = entry.key.toLowerCase();
-      if (config.redactedHeaders.contains(keyLower)) {
-        redacted[entry.key] = config.redactedValue;
-      } else {
-        redacted[entry.key] = entry.value;
-      }
+    return {
+      for (final entry in headers.entries)
+        entry.key: _sanitizeHeader(entry.key, entry.value),
+    };
+  }
+
+  String _sanitizeHeader(String name, String value) {
+    final lower = name.toLowerCase();
+    if (config.redactedHeaders.any((h) => h.toLowerCase() == lower)) {
+      return config.redactedValue;
     }
-    return redacted;
+    return _sanitizeEntry(name, value)?.toString() ?? '';
   }
 }

@@ -118,6 +118,39 @@ abstract final class EventFactory {
         name: name,
         properties: properties ?? const {},
       );
+
+  /// Creates a [NetworkEvent] with overridable fields.
+  static NetworkEvent networkEvent({
+    String? id,
+    String method = 'POST',
+    String url = 'https://api.example.com/login',
+    int? statusCode = 200,
+    Map<String, String>? requestHeaders,
+    Map<String, String>? responseHeaders,
+    Object? requestBody,
+    Object? responseBody,
+    PulseContext? context,
+  }) =>
+      NetworkEvent(
+        id: id ?? _idGen.newId(),
+        timestamp: _clock.now(),
+        sdkVersion: kPulseSdkVersion,
+        appVersion: null,
+        environment: 'test',
+        platform: 'dart',
+        context: context ?? _defaultContext,
+        method: method,
+        url: url,
+        duration: const Duration(milliseconds: 120),
+        success: true,
+        statusCode: statusCode,
+        requestSize: 42,
+        responseSize: 84,
+        requestHeaders: requestHeaders,
+        responseHeaders: responseHeaders,
+        requestBody: requestBody,
+        responseBody: responseBody,
+      );
 }
 
 /// A [PulseTransport] that records all received events for test assertion.

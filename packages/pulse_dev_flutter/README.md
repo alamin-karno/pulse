@@ -204,7 +204,8 @@ The **Network** tab has a filter bar. Terms are combined with AND:
 Event details open as a collapsible JSON tree (toggle to raw JSON). Network
 details also offer **Copy as cURL**. The command is built only from what Pulse
 captured after sanitization, so it has headers or a body only if
-`captureHeaders` / `captureBody` are on.
+`captureHeaders` / `captureBody` are on, and sensitive headers and body fields
+appear as `[REDACTED]`.
 
 ---
 

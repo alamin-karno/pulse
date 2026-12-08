@@ -26,7 +26,7 @@ through `PulseTransport`, so:
 
 | # | Item | Tier | Status |
 |---|---|---|---|
-| 1 | `PulseNavigatorObserver`: route breadcrumbs, current route on events | 1 | ✅ Done: `feature/navigation-lifecycle-scope-inspector` |
+| 1 | `PulseNavigatorObserver`: route breadcrumbs, current route on events | 1 | ✅ Done: #9 (`feature/navigation-lifecycle-scope-inspector`) |
 | 2 | App lifecycle breadcrumbs | 1 | ✅ Done (same branch) |
 | 3 | `Pulse.setTag` / `setUser` scope | 1 | ✅ Done (same branch) |
 | 4 | `Pulse.log` with a lazy message, `debugPrint` capture, `package:logging` bridge | 1 | ⏳ Next |
@@ -193,7 +193,7 @@ behaviour, tests, version impact and rough size (S ≤ 1 day, M ≤ 3 days, L �
 
 Fix these in their own `bugfix/*` branches before building more features on top.
 
-1. **Slow-frame breadcrumbs flood the buffer.** *Found on the iOS simulator.*
+1. ✅ **Fixed in #10.** **Slow-frame breadcrumbs flood the buffer.** *Found on the iOS simulator.*
    `flutter_performance_integration.dart` compares `FrameTiming.totalSpan` (which includes
    the wait for the screen refresh) with a fixed 16 ms `slowOperationThreshold`. On the
    simulator every frame takes about 18 ms, so about 100 "Slow frame detected" breadcrumbs
@@ -201,7 +201,7 @@ Fix these in their own `bugfix/*` branches before building more features on top.
    **Fix:** judge frames by `buildDuration` / `rasterDuration` against the frame budget for the
    display's refresh rate; rate-limit or aggregate (one breadcrumb per burst with a count);
    consider a separate frame threshold instead of reusing `slowOperationThreshold`.
-2. **Network headers and bodies are not sanitized.** `DefaultSanitizer.sanitizeHeaders`
+2. ✅ **Fixed in `bugfix/network-header-sanitization`.** **Network headers and bodies are not sanitized.** `DefaultSanitizer.sanitizeHeaders`
    exists but nothing calls it. With `captureHeaders: true`, `Authorization` reaches the
    transport and the cURL output. *Already in `docs/ROADMAP.md`.*
 3. **`PulseEventObserver` is not re-exported** from `pulse_dev_flutter`.
