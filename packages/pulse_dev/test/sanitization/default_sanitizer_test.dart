@@ -235,4 +235,48 @@ void main() {
       expect(sanitizer.sanitize(errorEvent), equals(errorEvent));
     });
   });
+
+  group('DefaultSanitizer — scope and attached breadcrumbs', () {
+    const scoped = PulseContext(
+      osName: 'TestOS',
+      tags: {'flavor': 'staging', 'auth_token': 'abc'},
+      user: PulseUser(id: 'u1', data: {'plan': 'pro', 'password': 'p'}),
+      route: '/cart',
+    );
+
+    test('redacts sensitive tag keys and user data on any event', () {
+      final event = EventFactory.customEvent(context: scoped);
+      final sanitized = sanitizer.sanitize(event);
+
+      expect(sanitized.context.tags['flavor'], 'staging');
+      expect(sanitized.context.tags['auth_token'], '[REDACTED]');
+      expect(sanitized.context.user!.id, 'u1');
+      expect(sanitized.context.user!.data['plan'], 'pro');
+      expect(sanitized.context.user!.data['password'], '[REDACTED]');
+      expect(sanitized.context.route, '/cart');
+      expect(sanitized.context.osName, 'TestOS');
+    });
+
+    test('sanitizes breadcrumbs attached to an ErrorEvent', () {
+      final crumb = EventFactory.breadcrumbEvent(
+        data: {'token': 'secret', 'screen': 'Cart'},
+        context: scoped,
+      );
+      final event = EventFactory.errorEvent(breadcrumbs: [crumb]);
+      final sanitized = sanitizer.sanitize(event) as ErrorEvent;
+
+      final out = sanitized.breadcrumbs.single;
+      expect(out.data!['token'], '[REDACTED]');
+      expect(out.data!['screen'], 'Cart');
+      expect(out.context.tags['auth_token'], '[REDACTED]');
+    });
+
+    test('sanitizes breadcrumbs attached to an ExceptionEvent', () {
+      final crumb = EventFactory.breadcrumbEvent(data: {'password': 'x'});
+      final event = EventFactory.exceptionEvent(breadcrumbs: [crumb]);
+      final sanitized = sanitizer.sanitize(event) as ExceptionEvent;
+
+      expect(sanitized.breadcrumbs.single.data!['password'], '[REDACTED]');
+    });
+  });
 }

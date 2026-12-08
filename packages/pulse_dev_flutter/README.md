@@ -15,6 +15,8 @@ and exposes the `Pulse` static façade — the single entry point for all SDK fe
 
 - 🚨 **Automatic error capture** — hooks `FlutterError.onError` and `runZonedGuarded` without breaking existing handlers
 - 🍞 **Breadcrumbs** — record navigation, user actions, and custom context before a crash
+- 🧭 **Navigation & lifecycle** — `PulseNavigatorObserver` records route changes and attaches the current screen to every event; app lifecycle changes are recorded automatically
+- 🏷️ **Tags & user** — `Pulse.setTag` / `Pulse.setUser` attach scope to every event
 - 📊 **Custom event tracking** — track any event with typed properties
 - 🌐 **Network monitoring** — pairs with [`pulse_http`](https://pub.dev/packages/pulse_http) or [`pulse_dio`](https://pub.dev/packages/pulse_dio)
 - ⚡ **Performance transactions** — measure startup, screen loads, and async operations
@@ -133,7 +135,46 @@ try {
 }
 ```
 
-### 7. Pulse Debug Inspector (development only)
+### 7. Navigation, lifecycle, tags and user
+
+Add `PulseNavigatorObserver` to record each push/pop/replace/remove as a
+`navigation` breadcrumb and attach the current screen to every event —
+errors included — as `context.route`:
+
+```dart
+MaterialApp(
+  navigatorObservers: [PulseNavigatorObserver()],
+  // go_router: GoRouter(observers: [PulseNavigatorObserver()])
+)
+```
+
+Route names come from `RouteSettings.name` (unnamed routes fall back to their
+runtime type); pass `routeNameExtractor` to customize. Route arguments are never
+recorded. Dialogs and sheets get breadcrumbs but don't change the current route.
+For navigation the observer can't see (tabs, page views), call
+`Pulse.setCurrentRoute('settings/profile')`.
+
+App lifecycle changes (`resumed`, `inactive`, `hidden`, `paused`, `detached`) are
+recorded as `app.lifecycle` breadcrumbs automatically — call
+`WidgetsFlutterBinding.ensureInitialized()` before `Pulse.initialize`, or turn it
+off with `captureAppLifecycle: false`.
+
+Tags and the user are attached to every subsequent event's context:
+
+```dart
+Pulse.setTag('flavor', 'staging');
+Pulse.setUser(const PulseUser(id: 'u_42', data: {'plan': 'pro'}));
+
+// On sign-out:
+Pulse.setUser(null);
+Pulse.removeTag('flavor');
+```
+
+Pulse never sets a user on its own; prefer an opaque `id` over personal data. Tag
+keys and `PulseUser.data` keys matching sensitive patterns are redacted by the
+sanitizer.
+
+### 8. Pulse Debug Inspector (development only)
 
 Wrap your `MaterialApp` with `PulseInspector.builder()` to get a floating
 in-app overlay to inspect all captured telemetry without leaving your app:
@@ -148,6 +189,22 @@ MaterialApp(
 
 Tap the floating `💚` button to open the inspector. Browse errors, breadcrumbs,
 network requests, performance transactions, and SDK status — all offline.
+
+The **Network** tab has a filter bar. Terms are combined with AND:
+
+| Term | Matches |
+|------|---------|
+| `users` | method, URL or status contains the text |
+| `status:4xx` / `status:404` / `status:>=400` / `status:error` | status class, exact code, comparison, or failed requests |
+| `method:post` | HTTP method |
+| `host:api` | host contains the text |
+| `ms:>500` | duration in milliseconds (`>`, `>=`, `<`, `<=`) |
+| `-term` | excludes matches of any term |
+
+Event details open as a collapsible JSON tree (toggle to raw JSON). Network
+details also offer **Copy as cURL**. The command is built only from what Pulse
+captured after sanitization, so it has headers or a body only if
+`captureHeaders` / `captureBody` are on.
 
 ---
 
@@ -164,6 +221,7 @@ PulseConfig(
   maxBreadcrumbs: 100,                            // default breadcrumb capacity
   captureFlutterErrors: true,                     // hook FlutterError.onError
   captureUnhandledErrors: true,                   // hook runZonedGuarded
+  captureAppLifecycle: true,                      // lifecycle breadcrumbs
   transport: MyCustomTransport(),                 // custom delivery backend
   sanitizer: MyCustomSanitizer(),                 // custom privacy rules
   logger: MyDebugLogger(),                        // custom SDK logging

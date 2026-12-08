@@ -175,5 +175,33 @@ void main() {
       expect(event.requestBody, equals('{"hello": "world"}'));
       expect(event.responseBody, equals('{"success": true}'));
     });
+
+    test('uses contextProvider for each captured request', () async {
+      var route = '/a';
+      final dynamicObserver = PulseNetworkObserver(
+        config: config,
+        pipeline: pipeline,
+        platform: PulsePlatform.dart,
+        context: const PulseContext(),
+        contextProvider: () => PulseContext(route: route),
+      );
+
+      dynamicObserver.capture(
+        method: 'GET',
+        url: 'https://api.example.com/a',
+        duration: const Duration(milliseconds: 1),
+        success: true,
+      );
+      route = '/b';
+      dynamicObserver.capture(
+        method: 'GET',
+        url: 'https://api.example.com/b',
+        duration: const Duration(milliseconds: 1),
+        success: true,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(transport.events.map((e) => e.context.route), ['/a', '/b']);
+    });
   });
 }

@@ -35,6 +35,10 @@ void main() {
       ),
     );
 
+    // Scope attached to every subsequent event (sanitized like any payload).
+    Pulse.setTag('flavor', 'demo');
+    Pulse.setUser(const PulseUser(id: 'demo-user', data: {'plan': 'free'}));
+
     runApp(const PulseExampleApp());
   });
 }
@@ -83,6 +87,9 @@ class PulseExampleApp extends StatelessWidget {
       // Injects the Pulse Debug Inspector overlay.
       // Automatically disabled in release builds (kReleaseMode guard).
       builder: PulseInspector.builder(enabled: true),
+      // Records navigation breadcrumbs and attaches the current route to
+      // every event (errors included) as `context.route`.
+      navigatorObservers: [PulseNavigatorObserver()],
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF00E5A0),
@@ -187,7 +194,10 @@ class _HomeScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute<void>(builder: (_) => d.screen),
+                MaterialPageRoute<void>(
+                  settings: RouteSettings(name: d.title),
+                  builder: (_) => d.screen,
+                ),
               ),
             ),
           );

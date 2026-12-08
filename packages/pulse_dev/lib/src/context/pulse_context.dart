@@ -1,5 +1,7 @@
 import 'package:meta/meta.dart';
 
+import 'pulse_user.dart';
+
 /// An immutable snapshot of device and application metadata at the time
 /// an event was captured.
 ///
@@ -39,6 +41,21 @@ final class PulseContext {
   /// Keys should be lowercase with underscores. Values must be JSON-serializable.
   final Map<String, dynamic> extra;
 
+  /// Application-defined tags attached to every event (e.g.
+  /// `{'flavor': 'staging'}`).
+  ///
+  /// Set via `Pulse.setTag`. Keys matching sensitive patterns are redacted
+  /// by the sanitizer.
+  final Map<String, String> tags;
+
+  /// The current user, if the application has set one via `Pulse.setUser`.
+  final PulseUser? user;
+
+  /// The name of the screen/route visible when the event was captured.
+  ///
+  /// Populated by `PulseNavigatorObserver` or `Pulse.setCurrentRoute`.
+  final String? route;
+
   /// Creates a [PulseContext] with the given metadata.
   const PulseContext({
     this.deviceModel,
@@ -50,6 +67,9 @@ final class PulseContext {
     this.appVersion,
     this.locale,
     this.extra = const {},
+    this.tags = const {},
+    this.user,
+    this.route,
   });
 
   /// An empty [PulseContext] with no metadata.
@@ -57,6 +77,30 @@ final class PulseContext {
   /// Used as a default when context cannot be collected (e.g., in pure Dart
   /// environments without access to device APIs).
   static const empty = PulseContext();
+
+  /// Returns a copy of this context with its scope — [tags], [user] and
+  /// [route] — replaced by the given values (`null` clears [user]/[route]).
+  ///
+  /// Device and application fields are kept unchanged.
+  PulseContext copyWithScope({
+    required Map<String, String> tags,
+    required PulseUser? user,
+    required String? route,
+  }) =>
+      PulseContext(
+        deviceModel: deviceModel,
+        deviceManufacturer: deviceManufacturer,
+        osName: osName,
+        osVersion: osVersion,
+        appId: appId,
+        appName: appName,
+        appVersion: appVersion,
+        locale: locale,
+        extra: extra,
+        tags: tags,
+        user: user,
+        route: route,
+      );
 
   /// Serializes this context to a JSON-compatible map.
   Map<String, dynamic> toJson() => {
@@ -70,6 +114,9 @@ final class PulseContext {
         if (appVersion != null) 'app_version': appVersion,
         if (locale != null) 'locale': locale,
         if (extra.isNotEmpty) 'extra': extra,
+        if (tags.isNotEmpty) 'tags': tags,
+        if (user != null) 'user': user!.toJson(),
+        if (route != null) 'route': route,
       };
 
   @override
@@ -84,7 +131,9 @@ final class PulseContext {
           appId == other.appId &&
           appName == other.appName &&
           appVersion == other.appVersion &&
-          locale == other.locale;
+          locale == other.locale &&
+          user == other.user &&
+          route == other.route;
 
   @override
   int get hashCode => Object.hash(
@@ -96,12 +145,15 @@ final class PulseContext {
         appName,
         appVersion,
         locale,
+        user,
+        route,
       );
 
   @override
   String toString() => 'PulseContext('
       'osName: $osName, '
       'osVersion: $osVersion, '
-      'deviceModel: $deviceModel'
+      'deviceModel: $deviceModel, '
+      'route: $route'
       ')';
 }
