@@ -118,8 +118,11 @@ final class PulseClient {
     final client = PulseClient(config: config, context: context);
 
     if (config.captureFlutterErrors) {
-      client._flutterErrorIntegration = FlutterErrorIntegration(client)
-        ..install();
+      client._flutterErrorIntegration = FlutterErrorIntegration(
+        client,
+        silentErrors: config.silentFlutterErrors,
+        logger: config.logger,
+      )..install();
     }
 
     if (config.performance.enabled) {
@@ -158,6 +161,7 @@ final class PulseClient {
     Object exception, {
     StackTrace? stackTrace,
     bool handled = true,
+    PulseErrorDetails? details,
   }) {
     if (!_config.enabled) return;
 
@@ -175,6 +179,7 @@ final class PulseClient {
         stackTrace: stackTrace,
         breadcrumbs: _breadcrumbBuffer.breadcrumbs,
         handled: handled,
+        details: details,
       );
 
       _pipeline.process(event);
@@ -189,7 +194,11 @@ final class PulseClient {
   }
 
   /// Captures a Dart [Error] and sends it through the event pipeline.
-  void captureError(Object error, {StackTrace? stackTrace}) {
+  void captureError(
+    Object error, {
+    StackTrace? stackTrace,
+    PulseErrorDetails? details,
+  }) {
     if (!_config.enabled) return;
 
     try {
@@ -205,6 +214,7 @@ final class PulseClient {
         message: error.toString(),
         stackTrace: stackTrace,
         breadcrumbs: _breadcrumbBuffer.breadcrumbs,
+        details: details,
       );
 
       _pipeline.process(event);

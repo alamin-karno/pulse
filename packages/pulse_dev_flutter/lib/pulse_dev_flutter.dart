@@ -23,10 +23,13 @@ export 'package:pulse_dev/pulse_dev.dart'
     show
         // Configuration
         PulseConfig,
+        PulseSilentErrorHandling,
         // Events (for advanced use)
         PulseEvent,
         ErrorEvent,
         ExceptionEvent,
+        PulseErrorDetails,
+        PulseErrorSource,
         BreadcrumbEvent,
         BreadcrumbLevel,
         CustomEvent,

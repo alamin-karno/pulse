@@ -9,6 +9,22 @@
   see.
 - App lifecycle breadcrumbs (`app.lifecycle`). These are on by default and controlled
   by `PulseConfig.captureAppLifecycle`.
+- Flutter framework errors now carry `details`:
+  - the reporting library;
+  - what the framework was doing;
+  - in debug builds, the culprit widget and its creation location, cut to the
+    project-relative path so absolute paths never leave the device.
+
+  Context and widget text are capped at 300 characters. Errors caught by
+  `Pulse.run` carry `details.source: zone`.
+- Silent Flutter errors (`FlutterErrorDetails.silent`) become `flutter.error`
+  warning breadcrumbs by default instead of error events. Use
+  `PulseConfig.silentFlutterErrors` to `capture` or `ignore` them.
+- Debug Inspector: the Errors tab groups identical errors (same type and first
+  app stack frame) into one row with an `×N` count, and shows the widget, its
+  location and the route.
+- `PulseErrorDetails`, `PulseErrorSource` and `PulseSilentErrorHandling` are
+  re-exported.
 - `Pulse.log(() => message, level:, name:, error:, stackTrace:)` records log
   lines as `log` breadcrumbs. The message closure is only evaluated when the
   SDK is initialized and the level passes `PulseConfig.minLogLevel`. Messages,

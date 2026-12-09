@@ -15,6 +15,19 @@ import '../storage/pulse_storage.dart';
 import '../transport/no_op_transport.dart';
 import '../transport/pulse_transport.dart';
 
+/// What `pulse_dev_flutter` does with Flutter errors the framework marks as
+/// silent (`FlutterErrorDetails.silent`), such as some image loading errors.
+enum PulseSilentErrorHandling {
+  /// Record a `flutter.error` warning breadcrumb instead of an error event.
+  breadcrumb,
+
+  /// Capture a full error event, with `details.silent` set.
+  capture,
+
+  /// Drop the error.
+  ignore,
+}
+
 /// Immutable configuration for the Pulse SDK.
 ///
 /// Pass a [PulseConfig] instance to [Pulse.initialize] before capturing
@@ -146,6 +159,12 @@ final class PulseConfig {
   /// Defaults to `true`.
   final bool captureFlutterErrors;
 
+  /// What to do with Flutter errors marked silent by the framework.
+  ///
+  /// Only takes effect in Flutter integrations (`pulse_dev_flutter`).
+  /// Defaults to [PulseSilentErrorHandling.breadcrumb].
+  final PulseSilentErrorHandling silentFlutterErrors;
+
   /// Whether to record app lifecycle changes (resumed, inactive, hidden,
   /// paused, detached) as `app.lifecycle` breadcrumbs.
   ///
@@ -201,6 +220,7 @@ final class PulseConfig {
     this.captureUnhandledErrors = true,
     this.captureFlutterErrors = true,
     this.captureAppLifecycle = true,
+    this.silentFlutterErrors = PulseSilentErrorHandling.breadcrumb,
     this.minLogLevel = BreadcrumbLevel.info,
     this.captureDebugPrint = false,
     this.processors = const [],

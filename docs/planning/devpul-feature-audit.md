@@ -29,8 +29,8 @@ through `PulseTransport`, so:
 | 1 | `PulseNavigatorObserver`: route breadcrumbs, current route on events | 1 | ✅ Done: #9 (`feature/navigation-lifecycle-scope-inspector`) |
 | 2 | App lifecycle breadcrumbs | 1 | ✅ Done (same branch) |
 | 3 | `Pulse.setTag` / `setUser` scope | 1 | ✅ Done (same branch) |
-| 4 | `Pulse.log` with a lazy message, `debugPrint` capture, `package:logging` bridge | 1 | ✅ Done: `feature/pulse-log` |
-| 5 | Richer Flutter error detail (widget, location, `silent`, local grouping) | 1 | ⏳ Next |
+| 4 | `Pulse.log` with a lazy message, `debugPrint` capture, `package:logging` bridge | 1 | ✅ Done: #13 (`feature/pulse-log`) |
+| 5 | Richer Flutter error detail (widget, location, `silent`, local grouping) | 1 | ✅ Done: `feature/flutter-error-detail` |
 | 6 | Inspector network tab: filter syntax, JSON tree, copy as cURL | 1 | ✅ Done (same branch) |
 | 7 | Cause tracking (`PulseCause`) via zones | 2 | 📋 Planned |
 | 8 | Debug actions in the inspector | 2 | 📋 Planned |

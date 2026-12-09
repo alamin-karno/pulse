@@ -40,6 +40,8 @@ export 'src/events/pulse_event.dart'
         PulseEvent,
         ErrorEvent,
         ExceptionEvent,
+        PulseErrorDetails,
+        PulseErrorSource,
         BreadcrumbEvent,
         BreadcrumbLevel,
         CustomEvent,

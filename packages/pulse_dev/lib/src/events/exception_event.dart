@@ -36,6 +36,10 @@ final class ExceptionEvent extends PulseEvent {
   /// Contains the most recent breadcrumbs up to [PulseConfig.maxBreadcrumbs].
   final List<BreadcrumbEvent> breadcrumbs;
 
+  /// Optional detail set by automatic integrations (for Flutter framework
+  /// errors: library, context, culprit widget and its location).
+  final PulseErrorDetails? details;
+
   /// Whether this exception was explicitly caught by application code.
   ///
   /// `true` if captured via [Pulse.captureException] (handled).
@@ -56,6 +60,7 @@ final class ExceptionEvent extends PulseEvent {
     required this.breadcrumbs,
     required this.handled,
     this.stackTrace,
+    this.details,
     super.schemaVersion,
   }) : super(type: PulseEventType.exception);
 
@@ -73,6 +78,7 @@ final class ExceptionEvent extends PulseEvent {
         breadcrumbs: breadcrumbs,
         handled: handled,
         stackTrace: stackTrace,
+        details: details,
         schemaVersion: schemaVersion,
       );
 
@@ -93,6 +99,7 @@ final class ExceptionEvent extends PulseEvent {
         breadcrumbs: breadcrumbs,
         handled: handled,
         stackTrace: stackTrace,
+        details: details,
         schemaVersion: schemaVersion,
       );
 
@@ -104,7 +111,28 @@ final class ExceptionEvent extends PulseEvent {
         'handled': handled,
         if (stackTrace != null) 'stack_trace': stackTrace.toString(),
         'breadcrumbs': breadcrumbs.map((b) => b.toJson()).toList(),
+        if (details != null) 'details': details!.toJson(),
       };
+
+  /// Returns a copy of this event with [details] replaced.
+  ///
+  /// Used by sanitizers to redact free text in the details.
+  ExceptionEvent copyWithDetails(PulseErrorDetails? details) => ExceptionEvent(
+        id: id,
+        timestamp: timestamp,
+        sdkVersion: sdkVersion,
+        appVersion: appVersion,
+        environment: environment,
+        platform: platform,
+        context: context,
+        exceptionType: exceptionType,
+        message: message,
+        breadcrumbs: breadcrumbs,
+        handled: handled,
+        stackTrace: stackTrace,
+        details: details,
+        schemaVersion: schemaVersion,
+      );
 
   @override
   bool operator ==(Object other) =>
