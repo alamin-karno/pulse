@@ -16,6 +16,7 @@ and exposes the `Pulse` static façade — the single entry point for all SDK fe
 - 🚨 **Automatic error capture** — hooks `FlutterError.onError` and `runZonedGuarded` without breaking existing handlers
 - 🍞 **Breadcrumbs** — record navigation, user actions, and custom context before a crash
 - 🧭 **Navigation & lifecycle** — `PulseNavigatorObserver` records route changes and attaches the current screen to every event; app lifecycle changes are recorded automatically
+- 📝 **Logs** — `Pulse.log` records lazy, level-filtered log lines as breadcrumbs; optional `debugPrint` capture
 - 🏷️ **Tags & user** — `Pulse.setTag` / `Pulse.setUser` attach scope to every event
 - 📊 **Custom event tracking** — track any event with typed properties
 - 🌐 **Network monitoring** — pairs with [`pulse_http`](https://pub.dev/packages/pulse_http) or [`pulse_dio`](https://pub.dev/packages/pulse_dio)
@@ -77,6 +78,48 @@ Pulse.addBreadcrumb(
   category: 'ui.action',
   data: {'screen': 'CartScreen', 'item_count': 3},
 );
+```
+
+Log lines are breadcrumbs too (category `log`). The message is a closure, run
+only when the log is kept, so expensive strings cost nothing when filtered out:
+
+```dart
+Pulse.log(() => 'Loaded ${items.length} items', name: 'cart');
+Pulse.log(
+  () => 'Payment failed',
+  level: BreadcrumbLevel.error,
+  error: e,
+  stackTrace: st,
+);
+```
+
+- `PulseConfig.minLogLevel` (default `info`) drops lower levels without
+  evaluating the closure.
+- Messages, error text and stack traces are each capped at 1000 characters.
+- Logs are sanitized like other breadcrumbs. The message is free text, so
+  only `stringRedactionPatterns` apply to it; don't log secrets.
+- `PulseConfig.captureDebugPrint: true` also records every `debugPrint` line
+  (logger name `debugPrint`). The original `debugPrint` still runs and is
+  restored on `Pulse.close()`. It's off by default because chatty output can
+  push other breadcrumbs out of the buffer.
+
+Using `package:logging`? Forward its records, with no extra dependency:
+
+```dart
+Logger.root.onRecord.listen((record) {
+  Pulse.log(
+    () => record.message,
+    name: record.loggerName,
+    level: switch (record.level.value) {
+      >= 1000 => BreadcrumbLevel.error, // SEVERE, SHOUT
+      >= 900 => BreadcrumbLevel.warning, // WARNING
+      >= 800 => BreadcrumbLevel.info, // INFO
+      _ => BreadcrumbLevel.debug, // CONFIG, FINE, FINER, FINEST
+    },
+    error: record.error,
+    stackTrace: record.stackTrace,
+  );
+});
 ```
 
 ### 4. Track custom events
@@ -243,6 +286,8 @@ PulseConfig(
   captureFlutterErrors: true,                     // hook FlutterError.onError
   captureUnhandledErrors: true,                   // hook runZonedGuarded
   captureAppLifecycle: true,                      // lifecycle breadcrumbs
+  minLogLevel: BreadcrumbLevel.info,              // lowest Pulse.log level kept
+  captureDebugPrint: false,                       // record debugPrint lines
   transport: MyCustomTransport(),                 // custom delivery backend
   sanitizer: MyCustomSanitizer(),                 // custom privacy rules
   logger: MyDebugLogger(),                        // custom SDK logging

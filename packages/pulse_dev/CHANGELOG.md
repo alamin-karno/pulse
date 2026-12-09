@@ -9,8 +9,19 @@
 - `PulseConfig.captureAppLifecycle` (default `true`), used by `pulse_dev_flutter`.
 - `PulseNetworkObserver(contextProvider: ...)` lets each request pick up the
   current context.
+- `PulseConfig.minLogLevel` (default `BreadcrumbLevel.info`) and
+  `PulseConfig.captureDebugPrint` (default `false`), used by `Pulse.log` and
+  `debugPrint` capture in `pulse_dev_flutter`.
+- `BreadcrumbEvent.copyWithSanitizedData` takes an optional
+  `sanitizedMessage`.
 - `NetworkEvent.copyWithSanitizedPayload`, used by sanitizers to produce a copy
   with redacted headers and bodies.
+
+### Changed
+- `DefaultSanitizer` now applies `PulseSanitizationConfig.stringRedactionPatterns`
+  to `BreadcrumbEvent.message` (log lines are free text). Key-based redaction
+  still applies only to `data`. With no patterns configured (the default),
+  messages are unchanged.
 
 ### Fixed
 - `DefaultSanitizer` now sanitizes the breadcrumbs attached to `ErrorEvent`s and

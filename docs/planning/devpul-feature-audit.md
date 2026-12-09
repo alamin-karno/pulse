@@ -29,7 +29,7 @@ through `PulseTransport`, so:
 | 1 | `PulseNavigatorObserver`: route breadcrumbs, current route on events | 1 | ✅ Done: #9 (`feature/navigation-lifecycle-scope-inspector`) |
 | 2 | App lifecycle breadcrumbs | 1 | ✅ Done (same branch) |
 | 3 | `Pulse.setTag` / `setUser` scope | 1 | ✅ Done (same branch) |
-| 4 | `Pulse.log` with a lazy message, `debugPrint` capture, `package:logging` bridge | 1 | ⏳ Next |
+| 4 | `Pulse.log` with a lazy message, `debugPrint` capture, `package:logging` bridge | 1 | ✅ Done: `feature/pulse-log` |
 | 5 | Richer Flutter error detail (widget, location, `silent`, local grouping) | 1 | ⏳ Next |
 | 6 | Inspector network tab: filter syntax, JSON tree, copy as cURL | 1 | ✅ Done (same branch) |
 | 7 | Cause tracking (`PulseCause`) via zones | 2 | 📋 Planned |
@@ -204,7 +204,7 @@ Fix these in their own `bugfix/*` branches before building more features on top.
 2. ✅ **Fixed in #11.** **Network headers and bodies are not sanitized.** `DefaultSanitizer.sanitizeHeaders`
    exists but nothing calls it. With `captureHeaders: true`, `Authorization` reaches the
    transport and the cURL output. *Already in `docs/ROADMAP.md`.*
-3. ✅ **Fixed in `bugfix/export-pulse-event-observer`.** **`PulseEventObserver` is not re-exported** from `pulse_dev_flutter`.
+3. ✅ **Fixed in #12.** **`PulseEventObserver` is not re-exported** from `pulse_dev_flutter`.
    *Already in `docs/ROADMAP.md`.*
 4. **Testing caveat:** `Pulse.run` replaces `FlutterError.onError`, so inside
    `flutter_test` / `integration_test` the framework's own error report is swallowed and a

@@ -145,6 +145,42 @@ abstract final class Pulse {
     );
   }
 
+  /// Records an application log line as a `log` breadcrumb.
+  ///
+  /// The [message] closure is evaluated only when the SDK is initialized and
+  /// [level] is at least `PulseConfig.minLogLevel` (default `info`), so
+  /// expensive messages cost nothing when they would be dropped. Messages,
+  /// error text and stack traces are each capped at 1000 characters.
+  ///
+  /// Logs are breadcrumbs: they are sanitized like any other breadcrumb
+  /// (only `stringRedactionPatterns` apply to the message text), appear in
+  /// the Debug Inspector, and are attached to later errors.
+  ///
+  /// ```dart
+  /// Pulse.log(() => 'Loaded ${items.length} items', name: 'cart');
+  /// Pulse.log(
+  ///   () => 'Payment failed',
+  ///   level: BreadcrumbLevel.error,
+  ///   error: e,
+  ///   stackTrace: st,
+  /// );
+  /// ```
+  static void log(
+    Object? Function() message, {
+    BreadcrumbLevel level = BreadcrumbLevel.info,
+    String? name,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    _client?.log(
+      message,
+      level: level,
+      name: name,
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+
   /// Captures a custom analytics-style event.
   ///
   /// Use [track] to record business-level events such as user actions,

@@ -125,6 +125,13 @@ event (errors included) carries the current screen as `context.route`:
 MaterialApp(navigatorObservers: [PulseNavigatorObserver()]);
 ```
 
+Log lines become `log` breadcrumbs. The message closure only runs when the log
+passes `PulseConfig.minLogLevel` (default `info`):
+
+```dart
+Pulse.log(() => 'Loaded ${items.length} items', name: 'cart');
+```
+
 Attach tags and the user to every subsequent event:
 
 ```dart
@@ -227,6 +234,8 @@ PulseConfig(
   maxBreadcrumbs: 50,                         // default: 100
   captureFlutterErrors: true,                 // FlutterError.onError
   captureUnhandledErrors: true,               // runZonedGuarded
+  minLogLevel: BreadcrumbLevel.info,          // lowest Pulse.log level kept
+  captureDebugPrint: false,                   // record debugPrint as logs
   network: PulseNetworkConfig(                // Optional network config
     enabled: true,
     captureHeaders: false,

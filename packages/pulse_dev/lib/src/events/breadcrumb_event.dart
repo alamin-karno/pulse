@@ -65,11 +65,15 @@ final class BreadcrumbEvent extends PulseEvent {
     super.schemaVersion,
   }) : super(type: PulseEventType.breadcrumb);
 
-  /// Returns a copy of this [BreadcrumbEvent] with [data] replaced.
+  /// Returns a copy of this [BreadcrumbEvent] with [data] replaced, and
+  /// [message] replaced too when [sanitizedMessage] is given.
   ///
   /// Used internally by [DefaultSanitizer] to produce a sanitized copy
   /// without modifying the original event.
-  BreadcrumbEvent copyWithSanitizedData(Map<String, dynamic>? sanitizedData) =>
+  BreadcrumbEvent copyWithSanitizedData(
+    Map<String, dynamic>? sanitizedData, {
+    String? sanitizedMessage,
+  }) =>
       BreadcrumbEvent(
         id: id,
         timestamp: timestamp,
@@ -78,7 +82,7 @@ final class BreadcrumbEvent extends PulseEvent {
         environment: environment,
         platform: platform,
         context: context,
-        message: message,
+        message: sanitizedMessage ?? message,
         category: category,
         level: level,
         data: sanitizedData,

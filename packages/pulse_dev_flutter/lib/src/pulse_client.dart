@@ -5,6 +5,7 @@ import 'package:pulse_dev/pulse_dev.dart';
 import '../pulse_dev_flutter.dart' show Pulse;
 import 'context/flutter_context_collector.dart';
 import 'integrations/app_lifecycle_integration.dart';
+import 'integrations/debug_print_integration.dart';
 import 'integrations/flutter_error_integration.dart';
 import 'performance/flutter_performance_integration.dart';
 import 'pulse.dart' show Pulse;
@@ -62,6 +63,7 @@ final class PulseClient {
   final PulseContext _context;
   FlutterErrorIntegration? _flutterErrorIntegration;
   FlutterPerformanceIntegration? _flutterPerformanceIntegration;
+  DebugPrintIntegration? _debugPrintIntegration;
   AppLifecycleIntegration? _appLifecycleIntegration;
   late final PulseNetworkObserver _networkObserver;
   final Random _random;
@@ -130,6 +132,10 @@ final class PulseClient {
         client,
         logger: config.logger,
       )..install();
+    }
+
+    if (config.captureDebugPrint) {
+      client._debugPrintIntegration = DebugPrintIntegration(client)..install();
     }
 
     return client;
@@ -248,6 +254,70 @@ final class PulseClient {
     }
   }
 
+  /// The longest log message (and error text) kept by [log], in characters.
+  /// Longer text is cut and ends with a note of how much was dropped.
+  static const int maxLogMessageLength = 1000;
+
+  /// Records an application log line as a `log` breadcrumb.
+  ///
+  /// [message] is only evaluated when the client is enabled and [level] is at
+  /// least `PulseConfig.minLogLevel`. A [message] closure that throws is
+  /// reported to the SDK logger and the log is dropped; nothing is rethrown.
+  void log(
+    Object? Function() message, {
+    BreadcrumbLevel level = BreadcrumbLevel.info,
+    String? name,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    if (!_config.enabled || level.index < _config.minLogLevel.index) return;
+
+    final String text;
+    try {
+      text = _truncate('${message()}');
+    } catch (e, st) {
+      _config.logger.log(
+        PulseLogLevel.warning,
+        'Pulse.log message closure threw; log dropped',
+        error: e,
+        stackTrace: st,
+      );
+      return;
+    }
+
+    Map<String, dynamic>? data;
+    try {
+      data = {
+        if (name != null) 'logger': name,
+        if (error != null) 'error': _truncate('$error'),
+        if (error != null) 'error_type': error.runtimeType.toString(),
+        if (stackTrace != null) 'stack_trace': _truncate('$stackTrace'),
+      };
+    } catch (e, st) {
+      // An error whose toString() throws must not lose the log line itself.
+      _config.logger.log(
+        PulseLogLevel.warning,
+        'Pulse.log could not describe the error',
+        error: e,
+        stackTrace: st,
+      );
+      data = {if (name != null) 'logger': name};
+    }
+
+    addBreadcrumb(
+      text,
+      category: 'log',
+      level: level,
+      data: data.isEmpty ? null : data,
+    );
+  }
+
+  static String _truncate(String text) {
+    if (text.length <= maxLogMessageLength) return text;
+    final dropped = text.length - maxLogMessageLength;
+    return '${text.substring(0, maxLogMessageLength)}… [$dropped more chars]';
+  }
+
   /// Captures a custom analytics-style event.
   void track(String name, {Map<String, dynamic>? properties}) {
     if (!_config.enabled) return;
@@ -276,12 +346,13 @@ final class PulseClient {
     }
   }
 
-  /// Uninstalls the Flutter error, lifecycle and frame-timings hooks without
-  /// flushing.
+  /// Uninstalls the Flutter error, lifecycle, frame-timings and `debugPrint`
+  /// hooks without flushing.
   void uninstallIntegrations() {
     _flutterErrorIntegration?.uninstall();
     _appLifecycleIntegration?.uninstall();
     _flutterPerformanceIntegration?.uninstall();
+    _debugPrintIntegration?.uninstall();
   }
 
   /// Closes the client, flushing the pipeline and uninstalling integrations.

@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Pulse.setUser`, and a better Debug Inspector: Network filter bar, JSON tree
   view and Copy as cURL.
 - **pulse_dev**: `PulseUser`, plus tags, user and route on `PulseContext`.
+- **pulse_dev_flutter**: `Pulse.log` (lazy, level-filtered log breadcrumbs) and
+  opt-in `debugPrint` capture; **pulse_dev**: `PulseConfig.minLogLevel` and
+  `captureDebugPrint`, and breadcrumb messages now go through
+  `stringRedactionPatterns`.
 
 ### Fixed
 
