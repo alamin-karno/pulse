@@ -53,6 +53,7 @@ export 'package:pulse_dev/pulse_dev.dart'
         EventProcessor,
         PulseLogger,
         PulseLogLevel,
+        PulseEventObserver,
         PulseStorage,
         // Default implementations
         NoOpTransport,

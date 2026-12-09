@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pulse_dev/pulse_dev.dart' show PulseEventObserver;
 import 'package:pulse_dev_flutter/pulse_dev_flutter.dart';
 
 import 'helpers/test_helpers.dart';

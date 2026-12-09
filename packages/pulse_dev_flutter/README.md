@@ -207,6 +207,26 @@ captured after sanitization, so it has headers or a body only if
 `captureHeaders` / `captureBody` are on, and sensitive headers and body fields
 appear as `[REDACTED]`.
 
+### 9. Observe events in your own tooling
+
+Implement `PulseEventObserver` to see every event after sanitization, for
+example to feed a custom debug panel or log. No `pulse_dev` import is needed.
+
+```dart
+final class ConsoleObserver implements PulseEventObserver {
+  @override
+  void onEvent(PulseEvent event) => debugPrint('pulse: ${event.type.name}');
+}
+
+final observer = ConsoleObserver();
+Pulse.addEventObserver(observer);
+// ...
+Pulse.removeEventObserver(observer);
+```
+
+Observers are called synchronously on the pipeline; keep `onEvent` cheap.
+An exception thrown by an observer is caught and logged, never rethrown.
+
 ---
 
 ## Configuration Reference

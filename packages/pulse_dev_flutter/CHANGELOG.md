@@ -16,6 +16,8 @@
   details (with a raw JSON toggle), and **Copy as cURL** for network events.
 
 ### Fixed
+- `PulseEventObserver` is now re-exported, so `Pulse.addEventObserver` can be
+  used without importing `pulse_dev` directly.
 - Network events now go through the client's single pipeline. Before, adapters sent
   them through a separate pipeline that event observers never saw, so the Debug
   Inspector's Network tab stayed empty. That pipeline also had its own queue.

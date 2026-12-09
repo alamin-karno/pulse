@@ -41,9 +41,9 @@ be pulled into GitHub issues.
   (`redactedHeaders` plus sensitive key patterns) and bodies (maps, lists, JSON
   and form-encoded strings), so with `captureHeaders` / `captureBody` on, secrets
   no longer reach the transport, observers or the inspector's Copy as cURL.
-- **Still open**: `PulseEventObserver` is not re-exported from `pulse_dev_flutter`,
-  although `Pulse.addEventObserver` takes one. Consumers must import `pulse_dev`
-  directly.
+- **Done (Unreleased)**: `PulseEventObserver` is re-exported from
+  `pulse_dev_flutter`, so `Pulse.addEventObserver` works without a direct
+  `pulse_dev` import.
 - **Still open**: persistent (disk-backed) offline storage — the queue is in-memory
   only and does not survive an app restart. Needs a `PulseStorage` implementation
   backed by a file or lightweight embedded database; no dependency has been chosen yet.

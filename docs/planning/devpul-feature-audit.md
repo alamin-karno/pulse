@@ -201,10 +201,10 @@ Fix these in their own `bugfix/*` branches before building more features on top.
    **Fix:** judge frames by `buildDuration` / `rasterDuration` against the frame budget for the
    display's refresh rate; rate-limit or aggregate (one breadcrumb per burst with a count);
    consider a separate frame threshold instead of reusing `slowOperationThreshold`.
-2. ✅ **Fixed in `bugfix/network-header-sanitization`.** **Network headers and bodies are not sanitized.** `DefaultSanitizer.sanitizeHeaders`
+2. ✅ **Fixed in #11.** **Network headers and bodies are not sanitized.** `DefaultSanitizer.sanitizeHeaders`
    exists but nothing calls it. With `captureHeaders: true`, `Authorization` reaches the
    transport and the cURL output. *Already in `docs/ROADMAP.md`.*
-3. **`PulseEventObserver` is not re-exported** from `pulse_dev_flutter`.
+3. ✅ **Fixed in `bugfix/export-pulse-event-observer`.** **`PulseEventObserver` is not re-exported** from `pulse_dev_flutter`.
    *Already in `docs/ROADMAP.md`.*
 4. **Testing caveat:** `Pulse.run` replaces `FlutterError.onError`, so inside
    `flutter_test` / `integration_test` the framework's own error report is swallowed and a

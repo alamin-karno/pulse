@@ -150,4 +150,34 @@ void main() {
       expect(() => Pulse.track('event'), returnsNormally);
     });
   });
+
+  group('Pulse.addEventObserver', () {
+    // Uses only package:pulse_dev_flutter: PulseEventObserver must be
+    // re-exported so consumers don't need a direct pulse_dev import.
+    test('receives sanitized events until removed', () async {
+      await Pulse.initialize(testConfig());
+      final observer = _RecordingObserver();
+      Pulse.addEventObserver(observer);
+
+      Pulse.track('checkout', properties: {'password': 'p', 'items': 2});
+      await Future<void>.delayed(Duration.zero);
+
+      final event = observer.events.single as CustomEvent;
+      expect(event.name, 'checkout');
+      expect(event.properties['password'], '[REDACTED]');
+      expect(event.properties['items'], 2);
+
+      Pulse.removeEventObserver(observer);
+      Pulse.track('after_remove');
+      await Future<void>.delayed(Duration.zero);
+      expect(observer.events, hasLength(1));
+    });
+  });
+}
+
+final class _RecordingObserver implements PulseEventObserver {
+  final List<PulseEvent> events = [];
+
+  @override
+  void onEvent(PulseEvent event) => events.add(event);
 }
