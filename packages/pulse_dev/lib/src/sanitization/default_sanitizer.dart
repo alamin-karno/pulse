@@ -30,7 +30,9 @@ import 'pulse_sanitizer.dart';
 ///
 /// Only structured map payloads are sanitized:
 /// - [CustomEvent.properties]
-/// - [BreadcrumbEvent.data]
+/// - [BreadcrumbEvent.data], and [BreadcrumbEvent.message] through
+///   [PulseSanitizationConfig.stringRedactionPatterns] only (messages such as
+///   `Pulse.log` output are free text, so key-based redaction can't apply)
 /// - [PulseContext.tags] and [PulseUser.data] on every event's context
 /// - the breadcrumbs attached to [ErrorEvent]s and [ExceptionEvent]s
 ///   (each sanitized as a [BreadcrumbEvent])
@@ -109,9 +111,7 @@ final class DefaultSanitizer implements PulseSanitizer {
       CustomEvent() => event.copyWithSanitizedProperties(
           _sanitizeMap(event.properties),
         ),
-      BreadcrumbEvent() => event.data != null
-          ? event.copyWithSanitizedData(_sanitizeMap(event.data!))
-          : event,
+      BreadcrumbEvent() => _sanitizeBreadcrumb(event),
       ErrorEvent() => event.breadcrumbs.isEmpty
           ? event
           : event.copyWithBreadcrumbs(_sanitizeBreadcrumbs(event.breadcrumbs)),
@@ -122,6 +122,16 @@ final class DefaultSanitizer implements PulseSanitizer {
       _ => event,
     };
     return _sanitizeScope(sanitized);
+  }
+
+  BreadcrumbEvent _sanitizeBreadcrumb(BreadcrumbEvent event) {
+    final data = event.data;
+    final message = _sanitizeString(event.message);
+    if (data == null && message == event.message) return event;
+    return event.copyWithSanitizedData(
+      data == null ? null : _sanitizeMap(data),
+      sanitizedMessage: message,
+    );
   }
 
   List<BreadcrumbEvent> _sanitizeBreadcrumbs(List<BreadcrumbEvent> crumbs) =>

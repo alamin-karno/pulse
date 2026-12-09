@@ -9,6 +9,14 @@
   see.
 - App lifecycle breadcrumbs (`app.lifecycle`). These are on by default and controlled
   by `PulseConfig.captureAppLifecycle`.
+- `Pulse.log(() => message, level:, name:, error:, stackTrace:)` records log
+  lines as `log` breadcrumbs. The message closure is only evaluated when the
+  SDK is initialized and the level passes `PulseConfig.minLogLevel`. Messages,
+  error text and stack traces are each capped at 1000 characters; a throwing
+  closure is swallowed.
+- Opt-in `PulseConfig.captureDebugPrint` records every `debugPrint` line as a
+  `log` breadcrumb (logger `debugPrint`). The original still runs and is
+  restored on `Pulse.close()` / `Pulse.reset()`.
 - `Pulse.setTag`, `Pulse.removeTag` and `Pulse.setUser` attach tags and a
   `PulseUser` (now re-exported) to every subsequent event.
 - Debug Inspector: a filter bar in the Network tab (`status:4xx`, `method:post`,

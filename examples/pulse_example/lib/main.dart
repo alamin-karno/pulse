@@ -22,6 +22,7 @@ void main() {
         transport: _ConsoleTransport(),
         maxBreadcrumbs: 100,
         sampleRate: 1.0,
+        minLogLevel: BreadcrumbLevel.debug,
         network: const PulseNetworkConfig(
           enabled: true,
           captureHeaders: false,
@@ -345,6 +346,16 @@ class _BreadcrumbScreenState extends State<_BreadcrumbScreen> {
     _log_('✅ warning breadcrumb');
   }
 
+  void _addLog() {
+    // The closure only runs if the log passes PulseConfig.minLogLevel.
+    Pulse.log(
+      () => 'Cart refreshed with ${_count + 1} screens visited',
+      name: 'cart',
+      level: BreadcrumbLevel.debug,
+    );
+    _log_('✅ log breadcrumb (Pulse.log)');
+  }
+
   void _triggerAfterBreadcrumbs() {
     try {
       throw StateError(
@@ -366,6 +377,7 @@ class _BreadcrumbScreenState extends State<_BreadcrumbScreen> {
             'UI Action', Icons.touch_app, Colors.purple, _addUiAction),
         _ActionButton(
             'Warning', Icons.warning_amber, Colors.orange, _addWarning),
+        _ActionButton('Log', Icons.notes, Colors.teal, _addLog),
         _ActionButton('Capture with Trail', Icons.send, Colors.red,
             _triggerAfterBreadcrumbs),
       ],

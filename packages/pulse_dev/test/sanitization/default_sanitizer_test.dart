@@ -280,6 +280,45 @@ void main() {
     });
   });
 
+  group('DefaultSanitizer — breadcrumb messages', () {
+    test('applies string redaction patterns to the message', () {
+      final sanitizer = DefaultSanitizer(
+        config: PulseSanitizationConfig(
+          stringRedactionPatterns: [RegExp(r'\b\d{16}\b')],
+        ),
+      );
+      final event = EventFactory.breadcrumbEvent(
+        message: 'charged card 4111111111111111',
+        data: {'password': 'p'},
+      );
+
+      final out = sanitizer.sanitize(event) as BreadcrumbEvent;
+
+      expect(out.message, 'charged card [REDACTED]');
+      expect(out.data!['password'], '[REDACTED]');
+      expect(event.message, 'charged card 4111111111111111');
+    });
+
+    test('sanitizes the message even when there is no data', () {
+      final sanitizer = DefaultSanitizer(
+        config: PulseSanitizationConfig(
+          stringRedactionPatterns: [RegExp('secret-[a-z]+')],
+        ),
+      );
+      final event = EventFactory.breadcrumbEvent(message: 'key secret-abc');
+
+      final out = sanitizer.sanitize(event) as BreadcrumbEvent;
+
+      expect(out.message, 'key [REDACTED]');
+      expect(out.data, isNull);
+    });
+
+    test('key-based redaction does not touch message text', () {
+      final event = EventFactory.breadcrumbEvent(message: 'password reset');
+      expect(sanitizer.sanitize(event), same(event));
+    });
+  });
+
   group('DefaultSanitizer — NetworkEvent', () {
     test('redacts the default sensitive headers case-insensitively', () {
       final event = EventFactory.networkEvent(
