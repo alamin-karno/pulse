@@ -45,8 +45,55 @@ be pulled into GitHub issues.
   `pulse_dev_flutter`, so `Pulse.addEventObserver` works without a direct
   `pulse_dev` import.
 - **Still open**: persistent (disk-backed) offline storage — the queue is in-memory
-  only and does not survive an app restart. Needs a `PulseStorage` implementation
-  backed by a file or lightweight embedded database; no dependency has been chosen yet.
+  only and does not survive an app restart. Planned for 0.3.0; see *Next* below.
+
+## Shipped in 0.2.0
+
+Released 2026-12-10 as `pulse_dev`, `pulse_dev_flutter`, `pulse_http` and `pulse_dio`
+0.2.0. Full details are in `CHANGELOG.md`.
+
+- Navigation breadcrumbs and the current route on events (`PulseNavigatorObserver`).
+- App lifecycle breadcrumbs.
+- `Pulse.setTag` and `Pulse.setUser`.
+- `Pulse.log` and opt-in `debugPrint` capture.
+- Richer Flutter error detail: library, context, the culprit widget and its location.
+  Silent errors are configurable.
+- Inspector: network filter, JSON tree view and Copy as cURL; repeated errors grouped.
+- Privacy and quality fixes: network headers and bodies are sanitized, slow-frame
+  breadcrumbs are throttled, and `PulseEventObserver` is re-exported.
+
+## Next — 0.3.0 (proposed, client-side only)
+
+Proposed order, not yet started. Each item is its own `feature/*` branch and PR
+into `dev`, and scope is confirmed with the maintainer before work begins. Nothing
+here touches cloud work (Phases 9+).
+
+1. **Event deserialization (`PulseEvent.fromJson`)** — prerequisite for item 2.
+   `PulseStorage.retrieveAll()` returns `PulseEvent`s, but events can only be
+   serialized today, so nothing written to disk can be read back. Add `fromJson`
+   for every event type, `PulseContext` and `PulseErrorDetails`, with round-trip
+   tests. Unknown or corrupt records must be skipped, never thrown.
+2. **Persistent offline storage** — the last open item from the 0.1 audit. A
+   disk-backed `PulseStorage` so queued events survive an app restart. It has to
+   be web-safe (a file on IO platforms, a web-storage fallback or in-memory on
+   web), keep `pulse_dev` Flutter-free, and cap size by count and bytes, dropping
+   the oldest events first. Decide first: where it lives (`pulse_dev_flutter` or
+   a new `pulse_storage` package) and which dependency, if any (`path_provider`,
+   `shared_preferences`, or plain files).
+3. **Ready-made transports** — today only `NoOpTransport` ships, so every user
+   has to write a transport before events go anywhere. Candidates:
+   - a console/log transport for development;
+   - a generic HTTP transport that POSTs JSON to a user-supplied endpoint, with
+     headers, batching and retry. It must be vendor-neutral: no Pulse endpoint or
+     API key. It probably belongs in `pulse_http`, so `pulse_dev` stays
+     dependency-free.
+4. **Event fingerprint on the event** — the inspector already groups errors
+   (`errorFingerprint` in `pulse_dev_flutter`). Moving the fingerprint into
+   `pulse_dev` as a field on error and exception events lets any transport or
+   backend group the same way. It could be overridable per event.
+5. **1.0 readiness review** — audit the public API surface (what is exported and
+   what should stay internal), confirm every public member has dartdoc, and decide
+   what has to be stable before committing to 1.0 semver guarantees.
 
 ## Phases 9+ — deferred (cloud, dashboard, ecosystem)
 
