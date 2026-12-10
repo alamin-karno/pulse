@@ -25,6 +25,7 @@ abstract final class EventFactory {
     String environment = 'test',
     String platform = 'dart',
     String? appVersion,
+    PulseErrorDetails? details,
   }) =>
       ErrorEvent(
         id: id ?? _idGen.newId(),
@@ -38,6 +39,7 @@ abstract final class EventFactory {
         message: message,
         stackTrace: stackTrace,
         breadcrumbs: breadcrumbs ?? const [],
+        details: details,
       );
 
   /// Creates an [ExceptionEvent] with overridable fields.
@@ -53,6 +55,7 @@ abstract final class EventFactory {
     String environment = 'test',
     String platform = 'dart',
     String? appVersion,
+    PulseErrorDetails? details,
   }) =>
       ExceptionEvent(
         id: id ?? _idGen.newId(),
@@ -67,6 +70,7 @@ abstract final class EventFactory {
         stackTrace: stackTrace,
         breadcrumbs: breadcrumbs ?? const [],
         handled: handled,
+        details: details,
       );
 
   /// Creates a [BreadcrumbEvent] with overridable fields.

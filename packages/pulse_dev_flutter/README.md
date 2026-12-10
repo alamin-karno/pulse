@@ -13,7 +13,7 @@ and exposes the `Pulse` static façade — the single entry point for all SDK fe
 
 ## Features
 
-- 🚨 **Automatic error capture** — hooks `FlutterError.onError` and `runZonedGuarded` without breaking existing handlers
+- 🚨 **Automatic error capture** — hooks `FlutterError.onError` and `runZonedGuarded` without breaking existing handlers; Flutter errors record the culprit widget and its location
 - 🍞 **Breadcrumbs** — record navigation, user actions, and custom context before a crash
 - 🧭 **Navigation & lifecycle** — `PulseNavigatorObserver` records route changes and attaches the current screen to every event; app lifecycle changes are recorded automatically
 - 📝 **Logs** — `Pulse.log` records lazy, level-filtered log lines as breadcrumbs; optional `debugPrint` capture
@@ -69,6 +69,32 @@ try {
   Pulse.captureException(e, stackTrace: stackTrace);
 }
 ```
+
+Errors captured automatically carry `details`. A Flutter framework error records:
+- the reporting library;
+- what the framework was doing (`building CartPage(dirty)`);
+- in debug builds, the widget that caused it and where that widget was created.
+
+```json
+"details": {
+  "source": "flutter",
+  "library": "widgets library",
+  "context": "building CartPage(dirty)",
+  "widget": "CartPage",
+  "location": "lib/cart_page.dart:42:7"
+}
+```
+
+- **Location:** cut to the project-relative path, so absolute paths (which can
+  contain a user name) never leave the device. It's only available in debug
+  builds, which track widget creation.
+- **Privacy:** `context` and `widget` can contain app text, so they go through
+  `stringRedactionPatterns` and are capped at 300 characters.
+- **Zone errors:** errors caught by `Pulse.run` carry `"source": "zone"`.
+- **Silent errors:** errors Flutter marks as silent (for example some image
+  loading failures) become `flutter.error` warning breadcrumbs instead of error
+  events. Set `PulseConfig.silentFlutterErrors` to `capture` or `ignore` to
+  change that.
 
 ### 3. Add breadcrumbs
 
@@ -233,6 +259,12 @@ MaterialApp(
 Tap the floating `💚` button to open the inspector. Browse errors, breadcrumbs,
 network requests, performance transactions, and SDK status — all offline.
 
+The **Errors** tab groups repeats of the same error into one row with a `×N`
+count. Errors are the same when they have the same type and the same first
+stack frame from your code. Each row shows the culprit widget, its location
+and the route. Tapping a row opens the newest occurrence. This grouping
+happens only in the inspector on the device.
+
 The **Network** tab has a filter bar. Terms are combined with AND:
 
 | Term | Matches |
@@ -286,6 +318,7 @@ PulseConfig(
   captureFlutterErrors: true,                     // hook FlutterError.onError
   captureUnhandledErrors: true,                   // hook runZonedGuarded
   captureAppLifecycle: true,                      // lifecycle breadcrumbs
+  silentFlutterErrors: PulseSilentErrorHandling.breadcrumb, // or capture / ignore
   minLogLevel: BreadcrumbLevel.info,              // lowest Pulse.log level kept
   captureDebugPrint: false,                       // record debugPrint lines
   transport: MyCustomTransport(),                 // custom delivery backend

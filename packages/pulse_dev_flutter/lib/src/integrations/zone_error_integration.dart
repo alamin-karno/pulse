@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:pulse_dev/pulse_dev.dart' show ExceptionEvent;
+import 'package:pulse_dev/pulse_dev.dart'
+    show ExceptionEvent, PulseErrorDetails, PulseErrorSource;
 
-import '../../pulse_dev_flutter.dart' show ExceptionEvent;
 import '../pulse_client.dart';
 import 'flutter_error_integration.dart' show FlutterErrorIntegration;
 
@@ -37,6 +37,7 @@ abstract final class ZoneErrorIntegration {
           error,
           stackTrace: stackTrace,
           handled: false,
+          details: const PulseErrorDetails(source: PulseErrorSource.zone),
         );
       },
     );

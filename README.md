@@ -106,6 +106,11 @@ try {
 }
 ```
 
+Flutter framework errors are captured automatically with `details`: the
+library, what the framework was doing, and (in debug builds) the widget that
+caused it with its project-relative location. The inspector's Errors tab
+groups repeats of the same error as `×N`.
+
 ### 3. Add breadcrumbs
 
 Breadcrumbs give context to errors by recording what happened before the crash:
@@ -234,6 +239,7 @@ PulseConfig(
   maxBreadcrumbs: 50,                         // default: 100
   captureFlutterErrors: true,                 // FlutterError.onError
   captureUnhandledErrors: true,               // runZonedGuarded
+  silentFlutterErrors: PulseSilentErrorHandling.breadcrumb, // silent errors
   minLogLevel: BreadcrumbLevel.info,          // lowest Pulse.log level kept
   captureDebugPrint: false,                   // record debugPrint as logs
   network: PulseNetworkConfig(                // Optional network config

@@ -9,6 +9,13 @@
 - `PulseConfig.captureAppLifecycle` (default `true`), used by `pulse_dev_flutter`.
 - `PulseNetworkObserver(contextProvider: ...)` lets each request pick up the
   current context.
+- `PulseErrorDetails` and `PulseErrorSource`, and an optional `details` field
+  on `ErrorEvent` and `ExceptionEvent`, serialized as `details` only when set.
+  It holds the source (`flutter` / `zone`), library, context, culprit widget,
+  its location, and whether the error was silent. Also `copyWithDetails` on
+  both events.
+- `PulseConfig.silentFlutterErrors` (`PulseSilentErrorHandling`, default
+  `breadcrumb`), used by `pulse_dev_flutter`.
 - `PulseConfig.minLogLevel` (default `BreadcrumbLevel.info`) and
   `PulseConfig.captureDebugPrint` (default `false`), used by `Pulse.log` and
   `debugPrint` capture in `pulse_dev_flutter`.
@@ -22,6 +29,8 @@
   to `BreadcrumbEvent.message` (log lines are free text). Key-based redaction
   still applies only to `data`. With no patterns configured (the default),
   messages are unchanged.
+- `DefaultSanitizer` also applies `stringRedactionPatterns` to
+  `PulseErrorDetails.context` and `.widget`, which can contain app text.
 
 ### Fixed
 - `DefaultSanitizer` now sanitizes the breadcrumbs attached to `ErrorEvent`s and

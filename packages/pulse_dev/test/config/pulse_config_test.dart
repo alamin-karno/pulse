@@ -18,6 +18,14 @@ void main() {
       expect(config.minLogLevel, equals(BreadcrumbLevel.info));
     });
 
+    test('silentFlutterErrors defaults to breadcrumb', () {
+      const config = PulseConfig(dsn: 'https://key@host.com/1');
+      expect(
+        config.silentFlutterErrors,
+        equals(PulseSilentErrorHandling.breadcrumb),
+      );
+    });
+
     test('captureDebugPrint defaults to false', () {
       const config = PulseConfig(dsn: 'https://key@host.com/1');
       expect(config.captureDebugPrint, isFalse);

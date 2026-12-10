@@ -5,6 +5,7 @@ import 'pulse_event_type.dart';
 
 part 'error_event.dart';
 part 'exception_event.dart';
+part 'pulse_error_details.dart';
 part 'breadcrumb_event.dart';
 part 'custom_event.dart';
 part 'network_event.dart';

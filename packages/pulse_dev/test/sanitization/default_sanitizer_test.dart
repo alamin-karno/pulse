@@ -319,6 +319,41 @@ void main() {
     });
   });
 
+  group('DefaultSanitizer — error details', () {
+    final patterns = DefaultSanitizer(
+      config: PulseSanitizationConfig(
+        stringRedactionPatterns: [RegExp(r'[\w.]+@[\w.]+')],
+      ),
+    );
+    const details = PulseErrorDetails(
+      source: PulseErrorSource.flutter,
+      context: 'building Text("jo@example.com")',
+      widget: 'Text("jo@example.com")',
+      location: 'lib/profile.dart:9:3',
+    );
+
+    test('redacts context and widget text on exceptions', () {
+      final event = EventFactory.exceptionEvent(details: details);
+      final out = patterns.sanitize(event) as ExceptionEvent;
+
+      expect(out.details!.context, 'building Text("[REDACTED]")');
+      expect(out.details!.widget, 'Text("[REDACTED]")');
+      expect(out.details!.location, 'lib/profile.dart:9:3');
+      expect(out.details!.source, PulseErrorSource.flutter);
+    });
+
+    test('redacts context and widget text on errors', () {
+      final event = EventFactory.errorEvent(details: details);
+      final out = patterns.sanitize(event) as ErrorEvent;
+      expect(out.details!.widget, 'Text("[REDACTED]")');
+    });
+
+    test('leaves events unchanged when nothing matches', () {
+      final event = EventFactory.exceptionEvent(details: details);
+      expect(sanitizer.sanitize(event), same(event));
+    });
+  });
+
   group('DefaultSanitizer — NetworkEvent', () {
     test('redacts the default sensitive headers case-insensitively', () {
       final event = EventFactory.networkEvent(

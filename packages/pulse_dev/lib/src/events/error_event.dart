@@ -30,6 +30,10 @@ final class ErrorEvent extends PulseEvent {
   /// Contains the most recent breadcrumbs up to [PulseConfig.maxBreadcrumbs].
   final List<BreadcrumbEvent> breadcrumbs;
 
+  /// Optional detail set by automatic integrations (for Flutter framework
+  /// errors: library, context, culprit widget and its location).
+  final PulseErrorDetails? details;
+
   /// Creates an [ErrorEvent].
   const ErrorEvent({
     required super.id,
@@ -43,6 +47,7 @@ final class ErrorEvent extends PulseEvent {
     required this.message,
     required this.breadcrumbs,
     this.stackTrace,
+    this.details,
     super.schemaVersion,
   }) : super(type: PulseEventType.error);
 
@@ -59,6 +64,7 @@ final class ErrorEvent extends PulseEvent {
         message: message,
         breadcrumbs: breadcrumbs,
         stackTrace: stackTrace,
+        details: details,
         schemaVersion: schemaVersion,
       );
 
@@ -78,6 +84,7 @@ final class ErrorEvent extends PulseEvent {
         message: message,
         breadcrumbs: breadcrumbs,
         stackTrace: stackTrace,
+        details: details,
         schemaVersion: schemaVersion,
       );
 
@@ -88,7 +95,27 @@ final class ErrorEvent extends PulseEvent {
         'message': message,
         if (stackTrace != null) 'stack_trace': stackTrace.toString(),
         'breadcrumbs': breadcrumbs.map((b) => b.toJson()).toList(),
+        if (details != null) 'details': details!.toJson(),
       };
+
+  /// Returns a copy of this event with [details] replaced.
+  ///
+  /// Used by sanitizers to redact free text in the details.
+  ErrorEvent copyWithDetails(PulseErrorDetails? details) => ErrorEvent(
+        id: id,
+        timestamp: timestamp,
+        sdkVersion: sdkVersion,
+        appVersion: appVersion,
+        environment: environment,
+        platform: platform,
+        context: context,
+        errorType: errorType,
+        message: message,
+        breadcrumbs: breadcrumbs,
+        stackTrace: stackTrace,
+        details: details,
+        schemaVersion: schemaVersion,
+      );
 
   @override
   bool operator ==(Object other) =>

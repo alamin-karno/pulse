@@ -36,6 +36,8 @@ import 'pulse_sanitizer.dart';
 /// - [PulseContext.tags] and [PulseUser.data] on every event's context
 /// - the breadcrumbs attached to [ErrorEvent]s and [ExceptionEvent]s
 ///   (each sanitized as a [BreadcrumbEvent])
+/// - [PulseErrorDetails.context] and [PulseErrorDetails.widget] on errors and
+///   exceptions, through [PulseSanitizationConfig.stringRedactionPatterns]
 /// - [NetworkEvent] headers and bodies (see below)
 ///
 /// Free-text fields (error messages, stack traces) are **not** modified by
@@ -112,16 +114,46 @@ final class DefaultSanitizer implements PulseSanitizer {
           _sanitizeMap(event.properties),
         ),
       BreadcrumbEvent() => _sanitizeBreadcrumb(event),
-      ErrorEvent() => event.breadcrumbs.isEmpty
-          ? event
-          : event.copyWithBreadcrumbs(_sanitizeBreadcrumbs(event.breadcrumbs)),
-      ExceptionEvent() => event.breadcrumbs.isEmpty
-          ? event
-          : event.copyWithBreadcrumbs(_sanitizeBreadcrumbs(event.breadcrumbs)),
+      ErrorEvent() => _sanitizeErrorDetails(
+          event.breadcrumbs.isEmpty
+              ? event
+              : event
+                  .copyWithBreadcrumbs(_sanitizeBreadcrumbs(event.breadcrumbs)),
+        ),
+      ExceptionEvent() => _sanitizeErrorDetails(
+          event.breadcrumbs.isEmpty
+              ? event
+              : event
+                  .copyWithBreadcrumbs(_sanitizeBreadcrumbs(event.breadcrumbs)),
+        ),
       NetworkEvent() => _sanitizeNetwork(event),
       _ => event,
     };
     return _sanitizeScope(sanitized);
+  }
+
+  /// Runs the string patterns over the free text in error details.
+  PulseEvent _sanitizeErrorDetails(PulseEvent event) {
+    final details = switch (event) {
+      ErrorEvent(:final details) => details,
+      ExceptionEvent(:final details) => details,
+      _ => null,
+    };
+    if (details == null) return event;
+    final context = details.context;
+    final widget = details.widget;
+    final sanitizedContext = context == null ? null : _sanitizeString(context);
+    final sanitizedWidget = widget == null ? null : _sanitizeString(widget);
+    if (sanitizedContext == context && sanitizedWidget == widget) return event;
+    final sanitized = details.copyWithText(
+      context: sanitizedContext,
+      widget: sanitizedWidget,
+    );
+    return switch (event) {
+      ErrorEvent() => event.copyWithDetails(sanitized),
+      ExceptionEvent() => event.copyWithDetails(sanitized),
+      _ => event,
+    };
   }
 
   BreadcrumbEvent _sanitizeBreadcrumb(BreadcrumbEvent event) {
