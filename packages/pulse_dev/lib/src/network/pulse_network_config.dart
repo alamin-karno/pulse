@@ -31,6 +31,9 @@ class PulseNetworkConfig {
   /// Whether to capture HTTP request and response bodies.
   ///
   /// Defaults to `false`. Bodies can be very large and often contain PII.
+  /// Even if enabled, fields with sensitive keys in map, list, JSON and
+  /// form-encoded bodies are redacted by the `PulseSanitizer`; other body
+  /// content (free text, binary) is kept as captured.
   final bool captureBody;
 
   /// Creates a [PulseNetworkConfig].

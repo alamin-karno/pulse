@@ -1,5 +1,7 @@
 import 'package:meta/meta.dart';
 
+import '../events/pulse_event.dart';
+
 import '../logging/no_op_logger.dart';
 import '../logging/pulse_logger.dart';
 import '../network/pulse_network_config.dart';
@@ -12,6 +14,19 @@ import '../storage/in_memory_pulse_storage.dart';
 import '../storage/pulse_storage.dart';
 import '../transport/no_op_transport.dart';
 import '../transport/pulse_transport.dart';
+
+/// What `pulse_dev_flutter` does with Flutter errors the framework marks as
+/// silent (`FlutterErrorDetails.silent`), such as some image loading errors.
+enum PulseSilentErrorHandling {
+  /// Record a `flutter.error` warning breadcrumb instead of an error event.
+  breadcrumb,
+
+  /// Capture a full error event, with `details.silent` set.
+  capture,
+
+  /// Drop the error.
+  ignore,
+}
 
 /// Immutable configuration for the Pulse SDK.
 ///
@@ -144,6 +159,37 @@ final class PulseConfig {
   /// Defaults to `true`.
   final bool captureFlutterErrors;
 
+  /// What to do with Flutter errors marked silent by the framework.
+  ///
+  /// Only takes effect in Flutter integrations (`pulse_dev_flutter`).
+  /// Defaults to [PulseSilentErrorHandling.breadcrumb].
+  final PulseSilentErrorHandling silentFlutterErrors;
+
+  /// Whether to record app lifecycle changes (resumed, inactive, hidden,
+  /// paused, detached) as `app.lifecycle` breadcrumbs.
+  ///
+  /// Only takes effect in Flutter integrations (`pulse_dev_flutter`), which
+  /// need `WidgetsFlutterBinding.ensureInitialized()` to have been called
+  /// before `Pulse.initialize`. Defaults to `true`.
+  final bool captureAppLifecycle;
+
+  /// The lowest level recorded by `Pulse.log`.
+  ///
+  /// Calls below this level are ignored without evaluating their message
+  /// closure. Defaults to [BreadcrumbLevel.info], so `debug` logs cost almost
+  /// nothing in production unless you opt in.
+  final BreadcrumbLevel minLogLevel;
+
+  /// Whether to record every `debugPrint` call as a `log` breadcrumb.
+  ///
+  /// Only takes effect in Flutter integrations (`pulse_dev_flutter`). The
+  /// original `debugPrint` still runs, and is restored when the SDK closes.
+  /// Lines go through the same [minLogLevel] check (at
+  /// [BreadcrumbLevel.info]), length cap and sanitization as `Pulse.log`.
+  /// Defaults to `false`: chatty `debugPrint` output can push more useful
+  /// breadcrumbs out of the buffer.
+  final bool captureDebugPrint;
+
   /// An ordered list of processors applied to every event before sanitization.
   ///
   /// Processors run in list order. A processor may return `null` to drop the
@@ -173,6 +219,10 @@ final class PulseConfig {
     this.maxBreadcrumbs = 100,
     this.captureUnhandledErrors = true,
     this.captureFlutterErrors = true,
+    this.captureAppLifecycle = true,
+    this.silentFlutterErrors = PulseSilentErrorHandling.breadcrumb,
+    this.minLogLevel = BreadcrumbLevel.info,
+    this.captureDebugPrint = false,
     this.processors = const [],
   })  : assert(maxBreadcrumbs >= 0, 'maxBreadcrumbs must be non-negative'),
         assert(maxQueueSize > 0, 'maxQueueSize must be positive'),

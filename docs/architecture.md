@@ -42,6 +42,24 @@ Capture ──> EventProcessor(s) ──> SanitizingProcessor ──> PulseTrans
 Every `PulseEvent` is immutable, carries a unique id, a timestamp, an SDK/app/environment
 context, and serializes deterministically via `toJson()`.
 
+## Scope: tags, user and current route
+
+`PulseContext` carries device/app metadata plus an application-set **scope**:
+`tags` (`Pulse.setTag`), `user` (`Pulse.setUser`, a `PulseUser`) and `route` (the
+current screen, from `PulseNavigatorObserver` or `Pulse.setCurrentRoute`).
+`PulseClient` holds the mutable scope and stamps a snapshot of it into each event's
+context when the event is captured. Network events get it through
+`PulseNetworkObserver.contextProvider`. Every capture path, network included, goes
+through the client's **one** `EventPipeline`, so event observers (the Debug
+Inspector) and the transport see the same stream.
+
+`DefaultSanitizer` redacts sensitive tag keys and `PulseUser.data` on every event,
+and sanitizes the breadcrumbs attached to errors and exceptions as
+`BreadcrumbEvent`s.
+
+Navigation (`navigation`) and app lifecycle (`app.lifecycle`, controlled by
+`PulseConfig.captureAppLifecycle`) are recorded as ordinary breadcrumbs.
+
 ## Offline queueing
 
 `EventQueue` sits between the pipeline and the transport so that transport failures

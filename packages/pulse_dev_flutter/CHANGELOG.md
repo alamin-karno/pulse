@@ -1,3 +1,75 @@
+## 0.2.0
+
+Requires `pulse_dev` `^0.2.0`.
+
+### Added
+- `PulseNavigatorObserver`: records push/pop/replace/remove as `navigation`
+  breadcrumbs and keeps track of the current screen. Every event then carries it as
+  `context.route`. Route arguments are never recorded. An optional
+  `routeNameExtractor` customizes the names.
+- `Pulse.setCurrentRoute` / `Pulse.currentRoute` for navigation the observer can't
+  see.
+- App lifecycle breadcrumbs (`app.lifecycle`). These are on by default and controlled
+  by `PulseConfig.captureAppLifecycle`.
+- Flutter framework errors now carry `details`:
+  - the reporting library;
+  - what the framework was doing;
+  - in debug builds, the culprit widget and its creation location, cut to the
+    project-relative path so absolute paths never leave the device.
+
+  Context and widget text are capped at 300 characters. Errors caught by
+  `Pulse.run` carry `details.source: zone`.
+- Silent Flutter errors (`FlutterErrorDetails.silent`) become `flutter.error`
+  warning breadcrumbs by default instead of error events. Use
+  `PulseConfig.silentFlutterErrors` to `capture` or `ignore` them.
+- Debug Inspector: the Errors tab groups identical errors (same type and first
+  app stack frame) into one row with an `×N` count, and shows the widget, its
+  location and the route.
+- `PulseErrorDetails`, `PulseErrorSource` and `PulseSilentErrorHandling` are
+  re-exported.
+- `Pulse.log(() => message, level:, name:, error:, stackTrace:)` records log
+  lines as `log` breadcrumbs. The message closure is only evaluated when the
+  SDK is initialized and the level passes `PulseConfig.minLogLevel`. Messages,
+  error text and stack traces are each capped at 1000 characters; a throwing
+  closure is swallowed.
+- Opt-in `PulseConfig.captureDebugPrint` records every `debugPrint` line as a
+  `log` breadcrumb (logger `debugPrint`). The original still runs and is
+  restored on `Pulse.close()` / `Pulse.reset()`.
+- `Pulse.setTag`, `Pulse.removeTag` and `Pulse.setUser` attach tags and a
+  `PulseUser` (now re-exported) to every subsequent event.
+- Debug Inspector: a filter bar in the Network tab (`status:4xx`, `method:post`,
+  `host:api`, `ms:>500`, `-term`, free text), a collapsible JSON tree in event
+  details (with a raw JSON toggle), and **Copy as cURL** for network events.
+
+### Fixed
+- `PulseEventObserver` is now re-exported, so `Pulse.addEventObserver` can be
+  used without importing `pulse_dev` directly.
+- Network events now go through the client's single pipeline. Before, adapters sent
+  them through a separate pipeline that event observers never saw, so the Debug
+  Inspector's Network tab stayed empty. That pipeline also had its own queue.
+- `PulseClient.create` no longer builds the client twice. The Flutter error and
+  performance integrations were attached to a throwaway client, so Flutter
+  framework errors were captured without breadcrumbs and never reached the
+  Debug Inspector.
+- `Pulse.reset()` (test-only) now also uninstalls the Flutter error and lifecycle
+  hooks.
+- Slow-frame detection no longer floods the breadcrumb buffer. A frame is now
+  slow only when its build or raster time exceeds
+  `PulsePerformanceConfig.slowOperationThreshold`. Its total span, which
+  includes waiting for vsync, is no longer used, because on a display or
+  simulator refreshing slightly below 60 Hz it flagged every frame. Slow frames
+  are reported as at most one `ui.performance` breadcrumb per second: the first
+  one immediately, later ones combined into `Slow frames detected (N)`, whose
+  data holds `frames`, the worst `build_ms` / `raster_ms` / `duration_ms`, and
+  `budget_ms`. Previously ~100 breadcrumbs in 15 s pushed navigation, lifecycle
+  and user breadcrumbs out of the trail.
+- Debug Inspector: network details and **Copy as cURL** no longer show
+  `Authorization`, cookies or other secrets when `captureHeaders` /
+  `captureBody` are on; they show `[REDACTED]` (via the `pulse_dev` sanitizer
+  fix).
+- `PulseClient.close()` and `Pulse.reset()` now also remove the frame-timings
+  hook, so a closed client stops recording slow frames.
+
 ## 0.1.1
 
 ### Fixed

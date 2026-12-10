@@ -32,7 +32,7 @@ which builds on this package and provides the `Pulse` static API.
 
 ```yaml
 dependencies:
-  pulse_dev: ^0.1.1
+  pulse_dev: ^0.2.0
 ```
 
 For Flutter projects, use `pulse_dev_flutter` instead — it re-exports everything from this package.
@@ -192,6 +192,12 @@ final observer = PulseNetworkObserver(
 // - package:pulse_http → PulseHttpClient
 // - package:pulse_dio  → PulseDioInterceptor
 ```
+
+When headers or bodies are captured, `DefaultSanitizer` redacts them like any
+other payload: headers listed in `PulseSanitizationConfig.redactedHeaders`
+(`authorization`, `cookie`, `set-cookie`, `x-api-key` by default) or whose
+names match a sensitive key pattern, and sensitive fields in map, list, JSON
+and form-encoded bodies.
 
 ---
 

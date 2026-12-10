@@ -25,8 +25,8 @@ forwards them to the Pulse event pipeline — without touching your existing Dio
 
 ```yaml
 dependencies:
-  pulse_dev_flutter: ^0.1.1   # or pulse_dev for pure Dart
-  pulse_dio: ^0.1.1
+  pulse_dev_flutter: ^0.2.0   # or pulse_dev for pure Dart
+  pulse_dio: ^0.2.0
   dio: ^5.4.0
 ```
 
@@ -94,8 +94,12 @@ PulseConfig(
 ```
 
 > [!IMPORTANT]
-> Authorization headers, cookies, and request bodies are **never captured** unless
-> `captureHeaders` and `captureBody` are explicitly set to `true`.
+> Headers and bodies are **never captured** unless `captureHeaders` and
+> `captureBody` are explicitly set to `true`. Even then, the Pulse sanitizer
+> redacts sensitive headers (`Authorization`, `Cookie`, `Set-Cookie`,
+> `X-Api-Key`, and any header whose name looks like a token or secret) and
+> sensitive fields in map, JSON and form-encoded bodies before the event
+> reaches the transport or the Debug Inspector.
 
 ---
 
@@ -114,8 +118,8 @@ PulseConfig(
 | Response headers | ❌ | Enable via `captureHeaders: true` |
 | Request body | ❌ | Enable via `captureBody: true` |
 | Response body | ❌ | Enable via `captureBody: true` |
-| Authorization header | ❌ | Never captured |
-| Cookie header | ❌ | Never captured |
+| Authorization / Cookie headers | ❌ | Redacted (`[REDACTED]`) when headers are captured |
+| Sensitive body fields | ❌ | Redacted (`[REDACTED]`) when bodies are captured |
 
 ---
 

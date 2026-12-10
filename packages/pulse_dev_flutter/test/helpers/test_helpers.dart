@@ -8,6 +8,7 @@ PulseConfig testConfig({
   PulseTransport? transport,
   bool captureFlutterErrors = false,
   bool captureUnhandledErrors = false,
+  bool captureAppLifecycle = false,
 }) {
   return PulseConfig(
     dsn: 'https://test-key@test.host.com/test-project',
@@ -15,6 +16,7 @@ PulseConfig testConfig({
     transport: transport ?? const NoOpTransport(),
     captureFlutterErrors: captureFlutterErrors,
     captureUnhandledErrors: captureUnhandledErrors,
+    captureAppLifecycle: captureAppLifecycle,
   );
 }
 

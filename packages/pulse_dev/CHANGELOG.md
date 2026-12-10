@@ -1,3 +1,58 @@
+## 0.2.0
+
+### Added
+- `PulseUser`, plus `tags`, `user` and `route` on `PulseContext` (serialized
+  as `context.tags`, `context.user` and `context.route` only when set), and
+  `PulseContext.copyWithScope`.
+- `PulseEvent.copyWithContext` on every event type, and `copyWithBreadcrumbs` on
+  `ErrorEvent` / `ExceptionEvent`, so sanitizers can produce redacted copies.
+- `PulseConfig.captureAppLifecycle` (default `true`), used by `pulse_dev_flutter`.
+- `PulseNetworkObserver(contextProvider: ...)` lets each request pick up the
+  current context.
+- `PulseErrorDetails` and `PulseErrorSource`, and an optional `details` field
+  on `ErrorEvent` and `ExceptionEvent`, serialized as `details` only when set.
+  It holds the source (`flutter` / `zone`), library, context, culprit widget,
+  its location, and whether the error was silent. Also `copyWithDetails` on
+  both events.
+- `PulseConfig.silentFlutterErrors` (`PulseSilentErrorHandling`, default
+  `breadcrumb`), used by `pulse_dev_flutter`.
+- `PulseConfig.minLogLevel` (default `BreadcrumbLevel.info`) and
+  `PulseConfig.captureDebugPrint` (default `false`), used by `Pulse.log` and
+  `debugPrint` capture in `pulse_dev_flutter`.
+- `BreadcrumbEvent.copyWithSanitizedData` takes an optional
+  `sanitizedMessage`.
+- `NetworkEvent.copyWithSanitizedPayload`, used by sanitizers to produce a copy
+  with redacted headers and bodies.
+
+### Changed
+- `DefaultSanitizer` now applies `PulseSanitizationConfig.stringRedactionPatterns`
+  to `BreadcrumbEvent.message` (log lines are free text). Key-based redaction
+  still applies only to `data`. With no patterns configured (the default),
+  messages are unchanged.
+- `DefaultSanitizer` also applies `stringRedactionPatterns` to
+  `PulseErrorDetails.context` and `.widget`, which can contain app text.
+
+### Fixed
+- `DefaultSanitizer` now sanitizes the breadcrumbs attached to `ErrorEvent`s and
+  `ExceptionEvent`s. Before, these breadcrumbs went to the transport unsanitized,
+  because they were buffered before the pipeline ran. It also redacts sensitive
+  tag keys and `PulseUser.data` in every event's context.
+- `DefaultSanitizer` now sanitizes `NetworkEvent` headers and bodies. Before,
+  with `PulseNetworkConfig.captureHeaders` / `captureBody` on, an
+  `Authorization` header or a password in a request body reached the transport
+  and event observers as-is, and `sanitizeHeaders` was never called. Now:
+  - a header is redacted when its name is in
+    `PulseSanitizationConfig.redactedHeaders` (now compared case-insensitively
+    on both sides) or matches a sensitive key pattern (e.g. `X-Auth-Token`);
+  - map and list bodies are sanitized recursively, including maps not typed
+    `Map<String, dynamic>`;
+  - JSON string bodies are decoded, sanitized and re-encoded (kept
+    byte-for-byte when nothing is redacted);
+  - form-encoded bodies have the values of sensitive keys redacted;
+  - other text bodies go through `stringRedactionPatterns`.
+  The URL is unchanged: query parameters are still redacted by
+  `PulseNetworkObserver` using `redactQueryParameters`.
+
 ## 0.1.1
 
 ### Changed

@@ -145,6 +145,42 @@ abstract final class Pulse {
     );
   }
 
+  /// Records an application log line as a `log` breadcrumb.
+  ///
+  /// The [message] closure is evaluated only when the SDK is initialized and
+  /// [level] is at least `PulseConfig.minLogLevel` (default `info`), so
+  /// expensive messages cost nothing when they would be dropped. Messages,
+  /// error text and stack traces are each capped at 1000 characters.
+  ///
+  /// Logs are breadcrumbs: they are sanitized like any other breadcrumb
+  /// (only `stringRedactionPatterns` apply to the message text), appear in
+  /// the Debug Inspector, and are attached to later errors.
+  ///
+  /// ```dart
+  /// Pulse.log(() => 'Loaded ${items.length} items', name: 'cart');
+  /// Pulse.log(
+  ///   () => 'Payment failed',
+  ///   level: BreadcrumbLevel.error,
+  ///   error: e,
+  ///   stackTrace: st,
+  /// );
+  /// ```
+  static void log(
+    Object? Function() message, {
+    BreadcrumbLevel level = BreadcrumbLevel.info,
+    String? name,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    _client?.log(
+      message,
+      level: level,
+      name: name,
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+
   /// Captures a custom analytics-style event.
   ///
   /// Use [track] to record business-level events such as user actions,
@@ -166,6 +202,50 @@ abstract final class Pulse {
   }) {
     _client?.track(name, properties: properties);
   }
+
+  /// Sets a tag that is attached to every subsequent event's
+  /// `context.tags` (e.g. build flavor, tenant, experiment group).
+  ///
+  /// Setting an existing [key] overwrites it. Keys matching sensitive
+  /// patterns (`token`, `password`, …) are redacted by the sanitizer.
+  ///
+  /// ```dart
+  /// Pulse.setTag('flavor', 'staging');
+  /// ```
+  static void setTag(String key, String value) {
+    _client?.setTag(key, value);
+  }
+
+  /// Removes a tag previously set with [setTag]. No-op if absent.
+  static void removeTag(String key) {
+    _client?.removeTag(key);
+  }
+
+  /// Sets the user attached to every subsequent event's `context.user`.
+  ///
+  /// Pass `null` (e.g. on sign-out) to clear it. Pulse never collects user
+  /// data by itself; prefer an opaque [PulseUser.id] over personal data.
+  ///
+  /// ```dart
+  /// Pulse.setUser(const PulseUser(id: 'u_42', data: {'plan': 'pro'}));
+  /// ```
+  static void setUser(PulseUser? user) {
+    _client?.setUser(user);
+  }
+
+  /// Sets the name of the screen currently shown; attached to every
+  /// subsequent event as `context.route`.
+  ///
+  /// `PulseNavigatorObserver` calls this automatically. Call it yourself for
+  /// navigation the observer can't see (tabs, page views, custom routers).
+  /// Pass `null` to clear it.
+  static void setCurrentRoute(String? route) {
+    _client?.setCurrentRoute(route);
+  }
+
+  /// The current route name, or `null` if none is set or the SDK is not
+  /// initialized.
+  static String? get currentRoute => _client?.currentRoute;
 
   /// Tracks a custom performance transaction.
   ///
@@ -241,6 +321,7 @@ abstract final class Pulse {
   /// For use in tests only. Equivalent to calling [close] but synchronous.
   @visibleForTesting
   static void reset() {
+    _client?.uninstallIntegrations();
     _client = null;
   }
 }

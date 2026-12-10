@@ -37,6 +37,13 @@ be pulled into GitHub issues.
 - ~~A few public API members were undocumented~~ — **Fixed**: `PulseTransaction.create`,
   `PulseInspector`'s constructor, and `PulseDioInterceptor`'s constructor/overrides now
   have dartdoc.
+- **Done (0.2.0)**: `DefaultSanitizer` now sanitizes `NetworkEvent` headers
+  (`redactedHeaders` plus sensitive key patterns) and bodies (maps, lists, JSON
+  and form-encoded strings), so with `captureHeaders` / `captureBody` on, secrets
+  no longer reach the transport, observers or the inspector's Copy as cURL.
+- **Done (0.2.0)**: `PulseEventObserver` is re-exported from
+  `pulse_dev_flutter`, so `Pulse.addEventObserver` works without a direct
+  `pulse_dev` import.
 - **Still open**: persistent (disk-backed) offline storage — the queue is in-memory
   only and does not survive an app restart. Needs a `PulseStorage` implementation
   backed by a file or lightweight embedded database; no dependency has been chosen yet.

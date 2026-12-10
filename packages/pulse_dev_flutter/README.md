@@ -13,8 +13,11 @@ and exposes the `Pulse` static façade — the single entry point for all SDK fe
 
 ## Features
 
-- 🚨 **Automatic error capture** — hooks `FlutterError.onError` and `runZonedGuarded` without breaking existing handlers
+- 🚨 **Automatic error capture** — hooks `FlutterError.onError` and `runZonedGuarded` without breaking existing handlers; Flutter errors record the culprit widget and its location
 - 🍞 **Breadcrumbs** — record navigation, user actions, and custom context before a crash
+- 🧭 **Navigation & lifecycle** — `PulseNavigatorObserver` records route changes and attaches the current screen to every event; app lifecycle changes are recorded automatically
+- 📝 **Logs** — `Pulse.log` records lazy, level-filtered log lines as breadcrumbs; optional `debugPrint` capture
+- 🏷️ **Tags & user** — `Pulse.setTag` / `Pulse.setUser` attach scope to every event
 - 📊 **Custom event tracking** — track any event with typed properties
 - 🌐 **Network monitoring** — pairs with [`pulse_http`](https://pub.dev/packages/pulse_http) or [`pulse_dio`](https://pub.dev/packages/pulse_dio)
 - ⚡ **Performance transactions** — measure startup, screen loads, and async operations
@@ -28,7 +31,7 @@ and exposes the `Pulse` static façade — the single entry point for all SDK fe
 
 ```yaml
 dependencies:
-  pulse_dev_flutter: ^0.1.1
+  pulse_dev_flutter: ^0.2.0
 ```
 
 ---
@@ -67,6 +70,32 @@ try {
 }
 ```
 
+Errors captured automatically carry `details`. A Flutter framework error records:
+- the reporting library;
+- what the framework was doing (`building CartPage(dirty)`);
+- in debug builds, the widget that caused it and where that widget was created.
+
+```json
+"details": {
+  "source": "flutter",
+  "library": "widgets library",
+  "context": "building CartPage(dirty)",
+  "widget": "CartPage",
+  "location": "lib/cart_page.dart:42:7"
+}
+```
+
+- **Location:** cut to the project-relative path, so absolute paths (which can
+  contain a user name) never leave the device. It's only available in debug
+  builds, which track widget creation.
+- **Privacy:** `context` and `widget` can contain app text, so they go through
+  `stringRedactionPatterns` and are capped at 300 characters.
+- **Zone errors:** errors caught by `Pulse.run` carry `"source": "zone"`.
+- **Silent errors:** errors Flutter marks as silent (for example some image
+  loading failures) become `flutter.error` warning breadcrumbs instead of error
+  events. Set `PulseConfig.silentFlutterErrors` to `capture` or `ignore` to
+  change that.
+
 ### 3. Add breadcrumbs
 
 ```dart
@@ -75,6 +104,48 @@ Pulse.addBreadcrumb(
   category: 'ui.action',
   data: {'screen': 'CartScreen', 'item_count': 3},
 );
+```
+
+Log lines are breadcrumbs too (category `log`). The message is a closure, run
+only when the log is kept, so expensive strings cost nothing when filtered out:
+
+```dart
+Pulse.log(() => 'Loaded ${items.length} items', name: 'cart');
+Pulse.log(
+  () => 'Payment failed',
+  level: BreadcrumbLevel.error,
+  error: e,
+  stackTrace: st,
+);
+```
+
+- `PulseConfig.minLogLevel` (default `info`) drops lower levels without
+  evaluating the closure.
+- Messages, error text and stack traces are each capped at 1000 characters.
+- Logs are sanitized like other breadcrumbs. The message is free text, so
+  only `stringRedactionPatterns` apply to it; don't log secrets.
+- `PulseConfig.captureDebugPrint: true` also records every `debugPrint` line
+  (logger name `debugPrint`). The original `debugPrint` still runs and is
+  restored on `Pulse.close()`. It's off by default because chatty output can
+  push other breadcrumbs out of the buffer.
+
+Using `package:logging`? Forward its records, with no extra dependency:
+
+```dart
+Logger.root.onRecord.listen((record) {
+  Pulse.log(
+    () => record.message,
+    name: record.loggerName,
+    level: switch (record.level.value) {
+      >= 1000 => BreadcrumbLevel.error, // SEVERE, SHOUT
+      >= 900 => BreadcrumbLevel.warning, // WARNING
+      >= 800 => BreadcrumbLevel.info, // INFO
+      _ => BreadcrumbLevel.debug, // CONFIG, FINE, FINER, FINEST
+    },
+    error: record.error,
+    stackTrace: record.stackTrace,
+  );
+});
 ```
 
 ### 4. Track custom events
@@ -133,7 +204,46 @@ try {
 }
 ```
 
-### 7. Pulse Debug Inspector (development only)
+### 7. Navigation, lifecycle, tags and user
+
+Add `PulseNavigatorObserver` to record each push/pop/replace/remove as a
+`navigation` breadcrumb and attach the current screen to every event —
+errors included — as `context.route`:
+
+```dart
+MaterialApp(
+  navigatorObservers: [PulseNavigatorObserver()],
+  // go_router: GoRouter(observers: [PulseNavigatorObserver()])
+)
+```
+
+Route names come from `RouteSettings.name` (unnamed routes fall back to their
+runtime type); pass `routeNameExtractor` to customize. Route arguments are never
+recorded. Dialogs and sheets get breadcrumbs but don't change the current route.
+For navigation the observer can't see (tabs, page views), call
+`Pulse.setCurrentRoute('settings/profile')`.
+
+App lifecycle changes (`resumed`, `inactive`, `hidden`, `paused`, `detached`) are
+recorded as `app.lifecycle` breadcrumbs automatically — call
+`WidgetsFlutterBinding.ensureInitialized()` before `Pulse.initialize`, or turn it
+off with `captureAppLifecycle: false`.
+
+Tags and the user are attached to every subsequent event's context:
+
+```dart
+Pulse.setTag('flavor', 'staging');
+Pulse.setUser(const PulseUser(id: 'u_42', data: {'plan': 'pro'}));
+
+// On sign-out:
+Pulse.setUser(null);
+Pulse.removeTag('flavor');
+```
+
+Pulse never sets a user on its own; prefer an opaque `id` over personal data. Tag
+keys and `PulseUser.data` keys matching sensitive patterns are redacted by the
+sanitizer.
+
+### 8. Pulse Debug Inspector (development only)
 
 Wrap your `MaterialApp` with `PulseInspector.builder()` to get a floating
 in-app overlay to inspect all captured telemetry without leaving your app:
@@ -148,6 +258,49 @@ MaterialApp(
 
 Tap the floating `💚` button to open the inspector. Browse errors, breadcrumbs,
 network requests, performance transactions, and SDK status — all offline.
+
+The **Errors** tab groups repeats of the same error into one row with a `×N`
+count. Errors are the same when they have the same type and the same first
+stack frame from your code. Each row shows the culprit widget, its location
+and the route. Tapping a row opens the newest occurrence. This grouping
+happens only in the inspector on the device.
+
+The **Network** tab has a filter bar. Terms are combined with AND:
+
+| Term | Matches |
+|------|---------|
+| `users` | method, URL or status contains the text |
+| `status:4xx` / `status:404` / `status:>=400` / `status:error` | status class, exact code, comparison, or failed requests |
+| `method:post` | HTTP method |
+| `host:api` | host contains the text |
+| `ms:>500` | duration in milliseconds (`>`, `>=`, `<`, `<=`) |
+| `-term` | excludes matches of any term |
+
+Event details open as a collapsible JSON tree (toggle to raw JSON). Network
+details also offer **Copy as cURL**. The command is built only from what Pulse
+captured after sanitization, so it has headers or a body only if
+`captureHeaders` / `captureBody` are on, and sensitive headers and body fields
+appear as `[REDACTED]`.
+
+### 9. Observe events in your own tooling
+
+Implement `PulseEventObserver` to see every event after sanitization, for
+example to feed a custom debug panel or log. No `pulse_dev` import is needed.
+
+```dart
+final class ConsoleObserver implements PulseEventObserver {
+  @override
+  void onEvent(PulseEvent event) => debugPrint('pulse: ${event.type.name}');
+}
+
+final observer = ConsoleObserver();
+Pulse.addEventObserver(observer);
+// ...
+Pulse.removeEventObserver(observer);
+```
+
+Observers are called synchronously on the pipeline; keep `onEvent` cheap.
+An exception thrown by an observer is caught and logged, never rethrown.
 
 ---
 
@@ -164,6 +317,10 @@ PulseConfig(
   maxBreadcrumbs: 100,                            // default breadcrumb capacity
   captureFlutterErrors: true,                     // hook FlutterError.onError
   captureUnhandledErrors: true,                   // hook runZonedGuarded
+  captureAppLifecycle: true,                      // lifecycle breadcrumbs
+  silentFlutterErrors: PulseSilentErrorHandling.breadcrumb, // or capture / ignore
+  minLogLevel: BreadcrumbLevel.info,              // lowest Pulse.log level kept
+  captureDebugPrint: false,                       // record debugPrint lines
   transport: MyCustomTransport(),                 // custom delivery backend
   sanitizer: MyCustomSanitizer(),                 // custom privacy rules
   logger: MyDebugLogger(),                        // custom SDK logging
@@ -186,6 +343,13 @@ PulseConfig(
   ),
 )
 ```
+
+**Slow frames.** With `detectSlowOperations`, a frame is slow when its build
+or raster time exceeds `slowOperationThreshold` (default 16 ms). Slow frames are
+recorded as `ui.performance` breadcrumbs, at most one per second. A burst of jank
+becomes a single `Slow frames detected (N)` breadcrumb carrying the frame count
+and the worst build and raster times, so it doesn't push other breadcrumbs out
+of the trail.
 
 ---
 

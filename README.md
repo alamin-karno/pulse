@@ -58,14 +58,14 @@ Add `pulse_dev_flutter` to your Flutter application's `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  pulse_dev_flutter: ^0.1.1
+  pulse_dev_flutter: ^0.2.0
 ```
 
 For pure Dart projects (CLI, server-side), use `pulse_dev` directly:
 
 ```yaml
 dependencies:
-  pulse_dev: ^0.1.1
+  pulse_dev: ^0.2.0
 ```
 
 ---
@@ -106,6 +106,11 @@ try {
 }
 ```
 
+Flutter framework errors are captured automatically with `details`: the
+library, what the framework was doing, and (in debug builds) the widget that
+caused it with its project-relative location. The inspector's Errors tab
+groups repeats of the same error as `×N`.
+
 ### 3. Add breadcrumbs
 
 Breadcrumbs give context to errors by recording what happened before the crash:
@@ -116,6 +121,27 @@ Pulse.addBreadcrumb(
   category: 'ui.action',
   data: {'screen': 'CartScreen', 'item_count': 3},
 );
+```
+
+Navigation and lifecycle are recorded for you. Add the observer, and every
+event (errors included) carries the current screen as `context.route`:
+
+```dart
+MaterialApp(navigatorObservers: [PulseNavigatorObserver()]);
+```
+
+Log lines become `log` breadcrumbs. The message closure only runs when the log
+passes `PulseConfig.minLogLevel` (default `info`):
+
+```dart
+Pulse.log(() => 'Loaded ${items.length} items', name: 'cart');
+```
+
+Attach tags and the user to every subsequent event:
+
+```dart
+Pulse.setTag('flavor', 'staging');
+Pulse.setUser(const PulseUser(id: 'u_42'));
 ```
 
 ### 4. Track custom events
@@ -193,6 +219,9 @@ MaterialApp(
 ```
 
 Tap the floating `Pulse` button to view your captured errors, network requests, breadcrumbs, and performance spans in real-time.
+The Network tab can be filtered (`status:4xx ms:>500 host:api -health`), event
+details open as a collapsible JSON tree, and network requests can be copied as
+cURL commands.
 
 ---
 
@@ -210,6 +239,9 @@ PulseConfig(
   maxBreadcrumbs: 50,                         // default: 100
   captureFlutterErrors: true,                 // FlutterError.onError
   captureUnhandledErrors: true,               // runZonedGuarded
+  silentFlutterErrors: PulseSilentErrorHandling.breadcrumb, // silent errors
+  minLogLevel: BreadcrumbLevel.info,          // lowest Pulse.log level kept
+  captureDebugPrint: false,                   // record debugPrint as logs
   network: PulseNetworkConfig(                // Optional network config
     enabled: true,
     captureHeaders: false,
@@ -219,7 +251,7 @@ PulseConfig(
   performance: PulsePerformanceConfig(        // Optional performance config
     enabled: true,
     sampleRate: 0.1,                          // sample 10% of transactions
-    detectSlowOperations: true,
+    detectSlowOperations: true,               // throttled slow-frame breadcrumbs
   ),
   transport: MyCustomTransport(),             // bring your own transport
   sanitizer: MyCustomSanitizer(),             // bring your own sanitizer

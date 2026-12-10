@@ -32,6 +32,7 @@ export 'src/config/pulse_config.dart';
 
 // ── Context ────────────────────────────────────────────────────────────────
 export 'src/context/pulse_context.dart';
+export 'src/context/pulse_user.dart';
 
 // ── Events ─────────────────────────────────────────────────────────────────
 export 'src/events/pulse_event.dart'
@@ -39,6 +40,8 @@ export 'src/events/pulse_event.dart'
         PulseEvent,
         ErrorEvent,
         ExceptionEvent,
+        PulseErrorDetails,
+        PulseErrorSource,
         BreadcrumbEvent,
         BreadcrumbLevel,
         CustomEvent,

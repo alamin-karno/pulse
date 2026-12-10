@@ -4,6 +4,8 @@ import 'package:pulse_dev/pulse_dev.dart';
 
 import '../pulse_dev_flutter.dart' show Pulse;
 import 'context/flutter_context_collector.dart';
+import 'integrations/app_lifecycle_integration.dart';
+import 'integrations/debug_print_integration.dart';
 import 'integrations/flutter_error_integration.dart';
 import 'performance/flutter_performance_integration.dart';
 import 'pulse.dart' show Pulse;
@@ -40,27 +42,64 @@ final class PulseClient {
         _context = context,
         _flutterErrorIntegration = flutterErrorIntegration,
         _flutterPerformanceIntegration = flutterPerformanceIntegration,
-        _networkObserver = PulseNetworkObserver(
-          config: config,
-          pipeline: EventPipeline.fromConfig(config),
-          platform: kIsWeb
-              ? PulsePlatform.web
-              : (context.osName?.toLowerCase() ?? PulsePlatform.unknown),
-          context: context,
-          idGenerator: idGenerator,
-          clock: clock,
-        ),
-        _random = random ?? Random();
+        _random = random ?? Random() {
+    // Network events share this client's pipeline (and therefore its
+    // observers, queue and transport) and pick up the current scope.
+    _networkObserver = PulseNetworkObserver(
+      config: config,
+      pipeline: _pipeline,
+      platform: _platform,
+      context: context,
+      contextProvider: () => _scopedContext,
+      idGenerator: idGenerator,
+      clock: clock,
+    );
+  }
   final PulseConfig _config;
   final EventPipeline _pipeline;
   final BreadcrumbBuffer _breadcrumbBuffer;
   final Clock _clock;
   final IdGenerator _idGenerator;
   final PulseContext _context;
-  final FlutterErrorIntegration? _flutterErrorIntegration;
-  final FlutterPerformanceIntegration? _flutterPerformanceIntegration;
-  final PulseNetworkObserver _networkObserver;
+  FlutterErrorIntegration? _flutterErrorIntegration;
+  FlutterPerformanceIntegration? _flutterPerformanceIntegration;
+  DebugPrintIntegration? _debugPrintIntegration;
+  AppLifecycleIntegration? _appLifecycleIntegration;
+  late final PulseNetworkObserver _networkObserver;
   final Random _random;
+
+  // ── Scope (tags, user, current route) ───────────────────────────────────
+  final Map<String, String> _tags = {};
+  PulseUser? _user;
+  String? _route;
+
+  /// The device/app context merged with the current scope.
+  PulseContext get _scopedContext => _context.copyWithScope(
+        tags: Map.unmodifiable(_tags),
+        user: _user,
+        route: _route,
+      );
+
+  /// The current route name, as last set by [setCurrentRoute].
+  String? get currentRoute => _route;
+
+  /// The current tags (unmodifiable snapshot).
+  Map<String, String> get tags => Map.unmodifiable(_tags);
+
+  /// The current user, as last set by [setUser].
+  PulseUser? get user => _user;
+
+  /// Sets (or overwrites) a tag attached to every subsequent event.
+  void setTag(String key, String value) => _tags[key] = value;
+
+  /// Removes a tag. No-op if it was not set.
+  void removeTag(String key) => _tags.remove(key);
+
+  /// Sets the user attached to subsequent events; `null` clears it.
+  void setUser(PulseUser? user) => _user = user;
+
+  /// Sets the current route/screen name; `null` clears it.
+  void setCurrentRoute(String? route) => _route = route;
 
   /// The active performance integration, if enabled.
   FlutterPerformanceIntegration? get flutterPerformanceIntegration =>
@@ -74,29 +113,32 @@ final class PulseClient {
       appVersion: config.release,
     );
 
+    // Integrations must hold a reference to the *same* client that the
+    // facade uses, so its pipeline observers and breadcrumbs apply.
     final client = PulseClient(config: config, context: context);
 
-    FlutterErrorIntegration? flutterErrorIntegration;
     if (config.captureFlutterErrors) {
-      flutterErrorIntegration = FlutterErrorIntegration(client);
-      flutterErrorIntegration.install();
+      client._flutterErrorIntegration = FlutterErrorIntegration(
+        client,
+        silentErrors: config.silentFlutterErrors,
+        logger: config.logger,
+      )..install();
     }
 
-    FlutterPerformanceIntegration? flutterPerformanceIntegration;
     if (config.performance.enabled) {
-      flutterPerformanceIntegration =
-          FlutterPerformanceIntegration(config, client);
-      flutterPerformanceIntegration.install();
+      client._flutterPerformanceIntegration =
+          FlutterPerformanceIntegration(config, client)..install();
     }
 
-    if (flutterErrorIntegration != null ||
-        flutterPerformanceIntegration != null) {
-      return PulseClient(
-        config: config,
-        context: context,
-        flutterErrorIntegration: flutterErrorIntegration,
-        flutterPerformanceIntegration: flutterPerformanceIntegration,
-      );
+    if (config.captureAppLifecycle) {
+      client._appLifecycleIntegration = AppLifecycleIntegration(
+        client,
+        logger: config.logger,
+      )..install();
+    }
+
+    if (config.captureDebugPrint) {
+      client._debugPrintIntegration = DebugPrintIntegration(client)..install();
     }
 
     return client;
@@ -119,6 +161,7 @@ final class PulseClient {
     Object exception, {
     StackTrace? stackTrace,
     bool handled = true,
+    PulseErrorDetails? details,
   }) {
     if (!_config.enabled) return;
 
@@ -130,12 +173,13 @@ final class PulseClient {
         appVersion: _config.release,
         environment: _config.environment,
         platform: _platform,
-        context: _context,
+        context: _scopedContext,
         exceptionType: exception.runtimeType.toString(),
         message: exception.toString(),
         stackTrace: stackTrace,
         breadcrumbs: _breadcrumbBuffer.breadcrumbs,
         handled: handled,
+        details: details,
       );
 
       _pipeline.process(event);
@@ -150,7 +194,11 @@ final class PulseClient {
   }
 
   /// Captures a Dart [Error] and sends it through the event pipeline.
-  void captureError(Object error, {StackTrace? stackTrace}) {
+  void captureError(
+    Object error, {
+    StackTrace? stackTrace,
+    PulseErrorDetails? details,
+  }) {
     if (!_config.enabled) return;
 
     try {
@@ -161,11 +209,12 @@ final class PulseClient {
         appVersion: _config.release,
         environment: _config.environment,
         platform: _platform,
-        context: _context,
+        context: _scopedContext,
         errorType: error.runtimeType.toString(),
         message: error.toString(),
         stackTrace: stackTrace,
         breadcrumbs: _breadcrumbBuffer.breadcrumbs,
+        details: details,
       );
 
       _pipeline.process(event);
@@ -196,7 +245,7 @@ final class PulseClient {
         appVersion: _config.release,
         environment: _config.environment,
         platform: _platform,
-        context: _context,
+        context: _scopedContext,
         message: message,
         category: category,
         level: level,
@@ -215,6 +264,70 @@ final class PulseClient {
     }
   }
 
+  /// The longest log message (and error text) kept by [log], in characters.
+  /// Longer text is cut and ends with a note of how much was dropped.
+  static const int maxLogMessageLength = 1000;
+
+  /// Records an application log line as a `log` breadcrumb.
+  ///
+  /// [message] is only evaluated when the client is enabled and [level] is at
+  /// least `PulseConfig.minLogLevel`. A [message] closure that throws is
+  /// reported to the SDK logger and the log is dropped; nothing is rethrown.
+  void log(
+    Object? Function() message, {
+    BreadcrumbLevel level = BreadcrumbLevel.info,
+    String? name,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    if (!_config.enabled || level.index < _config.minLogLevel.index) return;
+
+    final String text;
+    try {
+      text = _truncate('${message()}');
+    } catch (e, st) {
+      _config.logger.log(
+        PulseLogLevel.warning,
+        'Pulse.log message closure threw; log dropped',
+        error: e,
+        stackTrace: st,
+      );
+      return;
+    }
+
+    Map<String, dynamic>? data;
+    try {
+      data = {
+        if (name != null) 'logger': name,
+        if (error != null) 'error': _truncate('$error'),
+        if (error != null) 'error_type': error.runtimeType.toString(),
+        if (stackTrace != null) 'stack_trace': _truncate('$stackTrace'),
+      };
+    } catch (e, st) {
+      // An error whose toString() throws must not lose the log line itself.
+      _config.logger.log(
+        PulseLogLevel.warning,
+        'Pulse.log could not describe the error',
+        error: e,
+        stackTrace: st,
+      );
+      data = {if (name != null) 'logger': name};
+    }
+
+    addBreadcrumb(
+      text,
+      category: 'log',
+      level: level,
+      data: data.isEmpty ? null : data,
+    );
+  }
+
+  static String _truncate(String text) {
+    if (text.length <= maxLogMessageLength) return text;
+    final dropped = text.length - maxLogMessageLength;
+    return '${text.substring(0, maxLogMessageLength)}… [$dropped more chars]';
+  }
+
   /// Captures a custom analytics-style event.
   void track(String name, {Map<String, dynamic>? properties}) {
     if (!_config.enabled) return;
@@ -227,7 +340,7 @@ final class PulseClient {
         appVersion: _config.release,
         environment: _config.environment,
         platform: _platform,
-        context: _context,
+        context: _scopedContext,
         name: name,
         properties: properties ?? const {},
       );
@@ -243,9 +356,18 @@ final class PulseClient {
     }
   }
 
+  /// Uninstalls the Flutter error, lifecycle, frame-timings and `debugPrint`
+  /// hooks without flushing.
+  void uninstallIntegrations() {
+    _flutterErrorIntegration?.uninstall();
+    _appLifecycleIntegration?.uninstall();
+    _flutterPerformanceIntegration?.uninstall();
+    _debugPrintIntegration?.uninstall();
+  }
+
   /// Closes the client, flushing the pipeline and uninstalling integrations.
   Future<void> close() async {
-    _flutterErrorIntegration?.uninstall();
+    uninstallIntegrations();
     await _pipeline.close();
     _breadcrumbBuffer.clear();
   }
@@ -271,10 +393,8 @@ final class PulseClient {
       name: name,
       config: _config,
       pipeline: _pipeline,
-      platform: kIsWeb
-          ? PulsePlatform.web
-          : (_context.osName?.toLowerCase() ?? PulsePlatform.unknown),
-      context: _context,
+      platform: _platform,
+      context: _scopedContext,
       idGenerator: _idGenerator,
       clock: _clock,
     );

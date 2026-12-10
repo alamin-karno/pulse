@@ -25,6 +25,7 @@ abstract final class EventFactory {
     String environment = 'test',
     String platform = 'dart',
     String? appVersion,
+    PulseErrorDetails? details,
   }) =>
       ErrorEvent(
         id: id ?? _idGen.newId(),
@@ -38,6 +39,7 @@ abstract final class EventFactory {
         message: message,
         stackTrace: stackTrace,
         breadcrumbs: breadcrumbs ?? const [],
+        details: details,
       );
 
   /// Creates an [ExceptionEvent] with overridable fields.
@@ -53,6 +55,7 @@ abstract final class EventFactory {
     String environment = 'test',
     String platform = 'dart',
     String? appVersion,
+    PulseErrorDetails? details,
   }) =>
       ExceptionEvent(
         id: id ?? _idGen.newId(),
@@ -67,6 +70,7 @@ abstract final class EventFactory {
         stackTrace: stackTrace,
         breadcrumbs: breadcrumbs ?? const [],
         handled: handled,
+        details: details,
       );
 
   /// Creates a [BreadcrumbEvent] with overridable fields.
@@ -117,6 +121,39 @@ abstract final class EventFactory {
         context: context ?? _defaultContext,
         name: name,
         properties: properties ?? const {},
+      );
+
+  /// Creates a [NetworkEvent] with overridable fields.
+  static NetworkEvent networkEvent({
+    String? id,
+    String method = 'POST',
+    String url = 'https://api.example.com/login',
+    int? statusCode = 200,
+    Map<String, String>? requestHeaders,
+    Map<String, String>? responseHeaders,
+    Object? requestBody,
+    Object? responseBody,
+    PulseContext? context,
+  }) =>
+      NetworkEvent(
+        id: id ?? _idGen.newId(),
+        timestamp: _clock.now(),
+        sdkVersion: kPulseSdkVersion,
+        appVersion: null,
+        environment: 'test',
+        platform: 'dart',
+        context: context ?? _defaultContext,
+        method: method,
+        url: url,
+        duration: const Duration(milliseconds: 120),
+        success: true,
+        statusCode: statusCode,
+        requestSize: 42,
+        responseSize: 84,
+        requestHeaders: requestHeaders,
+        responseHeaders: responseHeaders,
+        requestBody: requestBody,
+        responseBody: responseBody,
       );
 }
 

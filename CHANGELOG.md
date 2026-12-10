@@ -13,6 +13,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## 0.2.0
+
+Navigation, lifecycle, scope, logging and richer Flutter error detail, plus
+privacy fixes for network events. Released as `pulse_dev` 0.2.0,
+`pulse_dev_flutter` 0.2.0, `pulse_http` 0.2.0 and `pulse_dio` 0.2.0; the three
+dependent packages now require `pulse_dev` `^0.2.0`. See each package's own
+CHANGELOG for details.
+
+Behaviour to note when upgrading:
+- Silent Flutter errors (`FlutterErrorDetails.silent`) are now recorded as
+  `flutter.error` warning breadcrumbs instead of error events
+  (`PulseConfig.silentFlutterErrors` restores full capture).
+- `stringRedactionPatterns` now also apply to breadcrumb messages and to
+  Flutter error `details` text.
+- With `captureHeaders` / `captureBody` on, sensitive headers and body fields
+  are redacted.
+
+### Added
+
+- **pulse_dev_flutter**: `PulseNavigatorObserver` (navigation breadcrumbs, and
+  the current route on every event), app lifecycle breadcrumbs, `Pulse.setTag` /
+  `Pulse.setUser`, and a better Debug Inspector: Network filter bar, JSON tree
+  view and Copy as cURL.
+- **pulse_dev**: `PulseUser`, plus tags, user and route on `PulseContext`.
+- **pulse_dev_flutter**: Flutter errors carry `details` (library, context, culprit
+  widget and its project-relative location); silent Flutter errors become
+  warning breadcrumbs by default; the inspector groups repeated errors as `×N`.
+  **pulse_dev**: `PulseErrorDetails` on `ErrorEvent` / `ExceptionEvent` and
+  `PulseConfig.silentFlutterErrors`.
+- **pulse_dev_flutter**: `Pulse.log` (lazy, level-filtered log breadcrumbs) and
+  opt-in `debugPrint` capture; **pulse_dev**: `PulseConfig.minLogLevel` and
+  `captureDebugPrint`, and breadcrumb messages now go through
+  `stringRedactionPatterns`.
+
+### Fixed
+
+- **pulse_dev_flutter**: network events and Flutter framework errors now reach the
+  Debug Inspector, and Flutter errors carry breadcrumbs again.
+- **pulse_dev**: breadcrumbs attached to errors and exceptions are now sanitized.
+- **pulse_dev_flutter**: slow-frame detection judges frames by build/raster time
+  instead of total span, and reports at most one aggregated breadcrumb per
+  second, so jank no longer pushes other breadcrumbs out of the trail.
+- **pulse_dev_flutter**: `PulseEventObserver` is now re-exported, so
+  `Pulse.addEventObserver` no longer needs a direct `pulse_dev` import.
+- **pulse_dev**: network event headers and bodies are now sanitized, so
+  `Authorization`, cookies and sensitive body fields no longer reach the
+  transport, the Debug Inspector or Copy as cURL when `captureHeaders` /
+  `captureBody` are on.
+
+### Tooling
+
+- `dev` is now the repository's default branch; `CONTRIBUTING.md` documents it.
+
+---
+
 ## 0.1.1
 
 Post-release pub.dev score and code-quality pass across all 4 packages (no public API

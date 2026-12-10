@@ -5,6 +5,7 @@ import 'pulse_event_type.dart';
 
 part 'error_event.dart';
 part 'exception_event.dart';
+part 'pulse_error_details.dart';
 part 'breadcrumb_event.dart';
 part 'custom_event.dart';
 part 'network_event.dart';
@@ -19,7 +20,7 @@ const String kPulseEventSchemaVersion = '1';
 /// The current version of the Pulse SDK.
 ///
 /// Embedded in every event for diagnostics and compatibility checking.
-const String kPulseSdkVersion = '0.1.1';
+const String kPulseSdkVersion = '0.2.0';
 
 /// Base class for all Pulse SDK events.
 ///
@@ -103,6 +104,12 @@ sealed class PulseEvent {
   /// The returned map contains all base fields plus type-specific fields.
   /// It can be passed directly to `jsonEncode`.
   Map<String, dynamic> toJson();
+
+  /// Returns a copy of this event with [context] replaced.
+  ///
+  /// Used by sanitizers to redact scope data (tags, user) carried in the
+  /// context without modifying the original event.
+  PulseEvent copyWithContext(PulseContext context);
 
   /// Returns a map containing the fields common to all [PulseEvent] subtypes.
   ///
