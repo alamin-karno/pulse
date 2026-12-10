@@ -25,8 +25,8 @@ forwards them to the Pulse event pipeline — without touching your existing Dio
 
 ```yaml
 dependencies:
-  pulse_dev_flutter: ^0.1.1   # or pulse_dev for pure Dart
-  pulse_dio: ^0.1.1
+  pulse_dev_flutter: ^0.2.0   # or pulse_dev for pure Dart
+  pulse_dio: ^0.2.0
   dio: ^5.4.0
 ```
 

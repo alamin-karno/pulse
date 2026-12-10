@@ -1,4 +1,6 @@
-## Unreleased
+## 0.2.0
+
+Requires `pulse_dev` `^0.2.0`.
 
 ### Added
 - `PulseNavigatorObserver`: records push/pop/replace/remove as `navigation`
