@@ -1,4 +1,10 @@
-## Unreleased
+## 0.2.0
+
+### Changed
+- Requires `pulse_dev` `^0.2.0`, so it can be used together with
+  `pulse_dev_flutter` 0.2.0. No API changes in this package; with
+  `captureHeaders` / `captureBody` on, headers and bodies are now redacted by
+  `pulse_dev` 0.2.0's sanitizer.
 
 ### Documentation
 - README: with `captureHeaders` / `captureBody` on, sensitive headers and body

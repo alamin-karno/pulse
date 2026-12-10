@@ -3,7 +3,7 @@ description: >-
   Dio interceptor for the Pulse Developer Intelligence SDK.
   Automatically captures HTTP request/response metrics from package:dio
   and forwards them to the Pulse event pipeline.
-version: 0.1.1
+version: 0.2.0
 repository: https://github.com/alamin-karno/pulse
 homepage: https://github.com/alamin-karno/pulse
 issue_tracker: https://github.com/alamin-karno/pulse/issues
@@ -25,7 +25,7 @@ resolution: workspace
 
 dependencies:
   dio: ^5.4.0
-  pulse_dev: ^0.1.0
+  pulse_dev: ^0.2.0
 
 dev_dependencies:
   lints: ^4.0.0

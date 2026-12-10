@@ -31,7 +31,7 @@ and exposes the `Pulse` static façade — the single entry point for all SDK fe
 
 ```yaml
 dependencies:
-  pulse_dev_flutter: ^0.1.1
+  pulse_dev_flutter: ^0.2.0
 ```
 
 ---

@@ -1,4 +1,4 @@
-## Unreleased
+## 0.2.0
 
 ### Added
 - `PulseUser`, plus `tags`, `user` and `route` on `PulseContext` (serialized

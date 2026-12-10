@@ -13,7 +13,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## Unreleased
+## 0.2.0
+
+Navigation, lifecycle, scope, logging and richer Flutter error detail, plus
+privacy fixes for network events. Released as `pulse_dev` 0.2.0,
+`pulse_dev_flutter` 0.2.0, `pulse_http` 0.2.0 and `pulse_dio` 0.2.0; the three
+dependent packages now require `pulse_dev` `^0.2.0`. See each package's own
+CHANGELOG for details.
+
+Behaviour to note when upgrading:
+- Silent Flutter errors (`FlutterErrorDetails.silent`) are now recorded as
+  `flutter.error` warning breadcrumbs instead of error events
+  (`PulseConfig.silentFlutterErrors` restores full capture).
+- `stringRedactionPatterns` now also apply to breadcrumb messages and to
+  Flutter error `details` text.
+- With `captureHeaders` / `captureBody` on, sensitive headers and body fields
+  are redacted.
 
 ### Added
 
