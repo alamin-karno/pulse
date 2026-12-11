@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:pulse_dev/pulse_dev.dart';
+
+part 'src/pulse_http_transport.dart';
 
 /// A wrapper around [http.Client] that automatically captures network requests
 /// and sends them to the Pulse pipeline as [NetworkEvent]s.

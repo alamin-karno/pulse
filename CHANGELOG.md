@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an app restart or crash, and events left from the last run are sent when Pulse
   starts. It's opt-in and adds no dependency; the app supplies the directory.
   **pulse_dev_flutter**: re-exports `FilePulseStorage` and `InMemoryPulseStorage`.
+- Ready-made transports. **pulse_dev**: `ConsoleTransport` prints each event for
+  development. **pulse_http**: `PulseHttpTransport` POSTs each event as JSON to an
+  endpoint you choose, with retry decided by the response status.
+  **pulse_dev_flutter**: re-exports `ConsoleTransport`.
 
 ## 0.2.0
 

@@ -79,13 +79,18 @@ here touches cloud work (Phases 9+).
    example from `path_provider`). It's opt-in, capped by `maxBytes`, keeps events
    in memory only on the web, and events left from a previous run are sent when
    Pulse starts.
-3. **Ready-made transports** — today only `NoOpTransport` ships, so every user
-   has to write a transport before events go anywhere. Candidates:
-   - a console/log transport for development;
-   - a generic HTTP transport that POSTs JSON to a user-supplied endpoint, with
-     headers, batching and retry. It must be vendor-neutral: no Pulse endpoint or
-     API key. It probably belongs in `pulse_http`, so `pulse_dev` stays
-     dependency-free.
+3. **Done (Unreleased)**: **Ready-made transports** — `ConsoleTransport` in
+   `pulse_dev` prints events for development, and `PulseHttpTransport` in
+   `pulse_http` POSTs each event as JSON to a user-supplied endpoint (headers,
+   timeout, custom body), with retry decided by the response status and left to
+   the queue. Vendor-neutral: no Pulse endpoint or API key. Follow-ups, not
+   started:
+   - **Batching** — `PulseTransport.send` takes one event, so sending several
+     per request needs an interface change (for example an optional
+     `sendBatch`).
+   - **Timed retry** — after a retryable failure the queue backs off, but
+     nothing retries when the backoff ends; the next attempt waits for a new
+     event or the next startup.
 4. **Event fingerprint on the event** — the inspector already groups errors
    (`errorFingerprint` in `pulse_dev_flutter`). Moving the fingerprint into
    `pulse_dev` as a field on error and exception events lets any transport or

@@ -19,6 +19,7 @@ request and response metrics and forwards them to the Pulse event pipeline.
 - ✅ Safe failure mode — capture errors never affect your HTTP requests
 - ✅ Properly delegates `close()` to the underlying client
 - ✅ Zero overhead when Pulse is disabled
+- ✅ `PulseHttpTransport` — send Pulse events as JSON to any endpoint you choose
 
 ---
 
@@ -131,6 +132,43 @@ PulseConfig(
 | Response body | ❌ | Enable via `captureBody: true` |
 | Authorization / Cookie headers | ❌ | Redacted (`[REDACTED]`) when headers are captured |
 | Sensitive body fields | ❌ | Redacted (`[REDACTED]`) when bodies are captured |
+
+---
+
+## Sending events with `PulseHttpTransport`
+
+`PulseHttpTransport` is a `PulseTransport` that POSTs each event as JSON to
+an endpoint you run (your own ingestion service, a log collector, anything that
+accepts JSON). Pulse has no backend of its own.
+
+```dart
+await Pulse.initialize(
+  PulseConfig(
+    dsn: '...',
+    transport: PulseHttpTransport(
+      endpoint: Uri.parse('https://logs.example.com/pulse'),
+      headers: {'Authorization': 'Bearer $token'},
+    ),
+    // Keep events waiting for a retry across restarts (optional).
+    storage: FilePulseStorage(directory: '${dir.path}/pulse'),
+  ),
+);
+```
+
+The response tells the queue what to do with the event:
+
+| Response | Queue |
+|----------|-------|
+| 2xx | Removes the event |
+| 408, 429, 5xx, timeout, network error | Keeps it and retries with backoff |
+| Any other status | Drops it |
+
+- `timeout` limits each request (default 10 seconds).
+- `encode` changes the body if your endpoint expects a different shape, for
+  example `encode: (e) => {'events': [e.toJson()]}`.
+- `client` lets you supply the `http.Client`. If it's a `PulseHttpClient`, the
+  transport uses the plain client inside it, so its own requests are never
+  captured as network events.
 
 ---
 

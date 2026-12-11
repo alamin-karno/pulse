@@ -1,3 +1,14 @@
+## Unreleased
+
+### Added
+- `PulseHttpTransport`, a `PulseTransport` that POSTs each event as JSON to an
+  endpoint you choose, with optional `headers`, a per-request `timeout`
+  (default 10 seconds) and an `encode` hook for a custom body shape. 2xx is
+  success; 408, 429, 5xx, timeouts and network errors are retryable; any other
+  status is a permanent failure. It never throws, and if its `client` is a
+  `PulseHttpClient` it uses the plain client inside it, so its own requests
+  are never captured.
+
 ## 0.2.0
 
 ### Changed

@@ -17,6 +17,10 @@
   to memory if the disk fails), and keeps events in memory only on the web
   (`FilePulseStorage.isSupported` is `false` there).
 - `EventQueue.flushStored()` starts sending events already in storage.
+- `ConsoleTransport`, a `PulseTransport` that prints a one-line summary of each
+  event (and optionally the full JSON) for development. `output` redirects the
+  lines (for example to `debugPrint`); it never throws and always reports
+  success.
 
 ### Changed
 - `EventPipeline.fromConfig` now calls `EventQueue.flushStored()`, so events a
