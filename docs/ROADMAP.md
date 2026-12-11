@@ -68,11 +68,11 @@ Proposed order, not yet started. Each item is its own `feature/*` branch and PR
 into `dev`, and scope is confirmed with the maintainer before work begins. Nothing
 here touches cloud work (Phases 9+).
 
-1. **Event deserialization (`PulseEvent.fromJson`)** — prerequisite for item 2.
-   `PulseStorage.retrieveAll()` returns `PulseEvent`s, but events can only be
-   serialized today, so nothing written to disk can be read back. Add `fromJson`
-   for every event type, `PulseContext` and `PulseErrorDetails`, with round-trip
-   tests. Unknown or corrupt records must be skipped, never thrown.
+1. **Done (Unreleased)**: **Event deserialization** — prerequisite for item 2.
+   `PulseEvent.fromJson` reads a stored event back into its subtype, and
+   `PulseEvent.tryFromJson` returns `null` for corrupt or unknown records, so
+   storage can skip them instead of throwing. Every event type, `PulseContext`,
+   `PulseUser`, `PulseErrorDetails` and `PulseSpan` has a `fromJson`.
 2. **Persistent offline storage** — the last open item from the 0.1 audit. A
    disk-backed `PulseStorage` so queued events survive an app restart. It has to
    be web-safe (a file on IO platforms, a web-storage fallback or in-memory on

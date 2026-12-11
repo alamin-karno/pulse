@@ -52,6 +52,25 @@ final class PulseErrorDetails {
   /// noisy and usually harmless, such as some image loading errors).
   final bool silent;
 
+  /// Reads details from the map produced by [toJson].
+  ///
+  /// An unknown `source` (written by a newer SDK) reads as `null`. Throws a
+  /// [FormatException] if a field has the wrong type.
+  factory PulseErrorDetails.fromJson(Map<String, dynamic> json) {
+    final r = JsonReader(
+      JsonReader.asMap(json, 'PulseErrorDetails'),
+      'PulseErrorDetails',
+    );
+    return PulseErrorDetails(
+      source: r.optEnum('source', PulseErrorSource.values),
+      library: r.optString('library'),
+      context: r.optString('context'),
+      widget: r.optString('widget'),
+      location: r.optString('location'),
+      silent: r.optBoolean('silent', fallback: false),
+    );
+  }
+
   /// Returns a copy with [context] and [widget] replaced; used by
   /// sanitizers.
   PulseErrorDetails copyWithText({String? context, String? widget}) =>
@@ -91,4 +110,10 @@ final class PulseErrorDetails {
 
   @override
   String toString() => 'PulseErrorDetails(${toJson()})';
+}
+
+/// Reads the optional `details` object of a serialized error or exception.
+PulseErrorDetails? _readDetails(JsonReader reader) {
+  final details = reader.optMap('details');
+  return details == null ? null : PulseErrorDetails.fromJson(details);
 }

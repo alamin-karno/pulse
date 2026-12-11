@@ -1,5 +1,7 @@
 import 'package:meta/meta.dart';
 
+import '../utils/json_reader.dart';
+
 /// Identifies the user of the application at the time an event was captured.
 ///
 /// Pulse never collects user information on its own. A [PulseUser] is only
@@ -34,6 +36,20 @@ final class PulseUser {
     this.username,
     this.data = const {},
   });
+
+  /// Reads a user from the map produced by [toJson].
+  ///
+  /// Throws a [FormatException] if [json] is not a JSON object or a field
+  /// has the wrong type.
+  factory PulseUser.fromJson(Map<String, dynamic> json) {
+    final r = JsonReader(JsonReader.asMap(json, 'PulseUser'), 'PulseUser');
+    return PulseUser(
+      id: r.optString('id'),
+      email: r.optString('email'),
+      username: r.optString('username'),
+      data: r.optMap('data') ?? const {},
+    );
+  }
 
   /// Returns a copy of this user with [data] replaced.
   ///

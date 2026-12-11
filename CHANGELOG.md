@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## Unreleased
+
+### Added
+
+- **pulse_dev**: `PulseEvent.fromJson` / `tryFromJson`, plus `fromJson` on every
+  event type, `PulseContext`, `PulseUser`, `PulseErrorDetails` and `PulseSpan`,
+  so serialized events can be read back (groundwork for persistent offline
+  storage).
+
 ## 0.2.0
 
 Navigation, lifecycle, scope, logging and richer Flutter error detail, plus

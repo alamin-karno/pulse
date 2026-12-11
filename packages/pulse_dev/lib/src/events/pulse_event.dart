@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 
 import '../context/pulse_context.dart';
+import '../utils/json_reader.dart';
 import 'pulse_event_type.dart';
 
 part 'error_event.dart';
@@ -46,6 +47,12 @@ const String kPulseSdkVersion = '0.2.0';
 /// Every event implements [toJson], which returns a JSON-compatible
 /// `Map<String, dynamic>`. The schema is versioned via [schemaVersion]
 /// for forward-compatibility.
+///
+/// [PulseEvent.fromJson] reads a map produced by [toJson] back into the
+/// matching subtype, and [PulseEvent.tryFromJson] does the same without
+/// throwing. A round trip keeps every field, except that durations keep
+/// whole milliseconds and a stack trace comes back as
+/// `StackTrace.fromString` of its original text.
 ///
 /// ## Immutability
 ///
@@ -99,6 +106,50 @@ sealed class PulseEvent {
     this.schemaVersion = kPulseEventSchemaVersion,
   });
 
+  /// Reads an event from the map produced by [toJson], returning the
+  /// subtype named by its `type` field.
+  ///
+  /// [json] is usually the result of `jsonDecode`; any `Map` is accepted.
+  /// Missing optional fields take their defaults, and an unknown
+  /// [BreadcrumbLevel] or [PulseErrorSource] name (written by a newer SDK)
+  /// falls back to `info` / `null`.
+  ///
+  /// Throws a [FormatException] if [json] is not a JSON object, the `type`
+  /// is unknown, or a required field is missing or has the wrong type. Use
+  /// [tryFromJson] where bad input should be skipped instead, such as
+  /// events read back from storage.
+  factory PulseEvent.fromJson(Map<String, dynamic> json) {
+    final map = JsonReader.asMap(json, 'PulseEvent');
+    final type =
+        JsonReader(map, 'PulseEvent').optEnum('type', PulseEventType.values);
+    return switch (type) {
+      PulseEventType.error => ErrorEvent.fromJson(map),
+      PulseEventType.exception => ExceptionEvent.fromJson(map),
+      PulseEventType.breadcrumb => BreadcrumbEvent.fromJson(map),
+      PulseEventType.custom => CustomEvent.fromJson(map),
+      PulseEventType.network => NetworkEvent.fromJson(map),
+      PulseEventType.transaction => TransactionEvent.fromJson(map),
+      null => throw FormatException(
+          'PulseEvent: unknown or missing "type"',
+          map['type'],
+        ),
+    };
+  }
+
+  /// Like [fromJson], but returns `null` instead of throwing when [json]
+  /// is not a valid serialized event.
+  ///
+  /// Accepts any value, so the result of `jsonDecode` can be passed
+  /// directly. Never throws.
+  static PulseEvent? tryFromJson(Object? json) {
+    if (json is! Map) return null;
+    try {
+      return PulseEvent.fromJson(JsonReader.asMap(json, 'PulseEvent'));
+    } on Object {
+      return null;
+    }
+  }
+
   /// Serializes this event to a JSON-compatible map.
   ///
   /// The returned map contains all base fields plus type-specific fields.
@@ -127,4 +178,48 @@ sealed class PulseEvent {
         'schema_version': schemaVersion,
         'context': context.toJson(),
       };
+}
+
+/// The fields common to every [PulseEvent], read from a serialized event.
+///
+/// Each subtype's `fromJson` reads these first, then its own fields.
+final class _BaseFields {
+  _BaseFields(this.reader, PulseEventType expected)
+      : id = reader.string('id'),
+        timestamp = reader.dateTime('timestamp'),
+        sdkVersion = reader.string('sdk_version'),
+        appVersion = reader.optString('app_version'),
+        environment = reader.string('environment'),
+        platform = reader.string('platform'),
+        schemaVersion =
+            reader.optString('schema_version') ?? kPulseEventSchemaVersion,
+        context = PulseContext.fromJson(
+          reader.optMap('context') ?? const <String, dynamic>{},
+        ) {
+    final type = reader.optEnum('type', PulseEventType.values);
+    if (type != null && type != expected) {
+      throw FormatException(
+        '${reader.owner}: "type" is "${type.name}", expected '
+        '"${expected.name}"',
+      );
+    }
+  }
+
+  /// Reads the base fields of a [expected] event from [json].
+  factory _BaseFields.read(
+    Map<String, dynamic> json,
+    String owner,
+    PulseEventType expected,
+  ) =>
+      _BaseFields(JsonReader(JsonReader.asMap(json, owner), owner), expected);
+
+  final JsonReader reader;
+  final String id;
+  final DateTime timestamp;
+  final String sdkVersion;
+  final String? appVersion;
+  final String environment;
+  final String platform;
+  final String schemaVersion;
+  final PulseContext context;
 }
