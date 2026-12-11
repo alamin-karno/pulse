@@ -143,6 +143,31 @@ whole milliseconds, and stack traces come back as `StackTrace.fromString`.
 
 ---
 
+## Persistent Offline Storage
+
+By default the queue is in memory, so events that haven't been sent are lost
+when the app exits. `FilePulseStorage` keeps them in a file instead, and Pulse
+sends whatever is left from the last run when it starts:
+
+```dart
+PulseConfig(
+  dsn: '...',
+  transport: MyHttpTransport(...),
+  storage: FilePulseStorage(directory: '/path/to/app/data/pulse'),
+)
+```
+
+- You choose the directory; it's created on first write. In Flutter, use one
+  from `path_provider` (see the `pulse_dev_flutter` README).
+- Only sanitized events are stored. Lines that can't be read back are skipped.
+- The file is capped by `maxBytes` (default 1 MiB), dropping the oldest events
+  first; `PulseConfig.maxQueueSize` still caps the number of events.
+- It never throws: if the disk fails, events stay in memory for that run.
+- On the web there is no file system: `FilePulseStorage.isSupported` is
+  `false` and events are kept in memory only.
+
+---
+
 ## Custom Sanitizer
 
 Override sensitive data redaction for your organisation's needs:

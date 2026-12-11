@@ -78,6 +78,7 @@ export 'src/transport/no_op_transport.dart';
 export 'src/transport/pulse_transport.dart';
 
 // ── Storage & Queue ────────────────────────────────────────────────────────
+export 'src/storage/file_pulse_storage.dart';
 export 'src/storage/in_memory_pulse_storage.dart';
 export 'src/storage/pulse_storage.dart';
 export 'src/queue/event_queue.dart';

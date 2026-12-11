@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   event type, `PulseContext`, `PulseUser`, `PulseErrorDetails` and `PulseSpan`,
   so serialized events can be read back (groundwork for persistent offline
   storage).
+- **pulse_dev**: `FilePulseStorage` keeps unsent events in a file so they survive
+  an app restart or crash, and events left from the last run are sent when Pulse
+  starts. It's opt-in and adds no dependency; the app supplies the directory.
+  **pulse_dev_flutter**: re-exports `FilePulseStorage` and `InMemoryPulseStorage`.
 
 ## 0.2.0
 

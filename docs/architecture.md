@@ -63,10 +63,21 @@ Navigation (`navigation`) and app lifecycle (`app.lifecycle`, controlled by
 ## Offline queueing
 
 `EventQueue` sits between the pipeline and the transport so that transport failures
-(offline, backend down) don't drop events. The current implementation
-(`InMemoryPulseStorage`) is **in-memory only** — it survives transient network failures
-within a process lifetime but does **not** survive an app restart/kill. Persistent
-(disk-backed) storage is an open item; see ROADMAP.md.
+(offline, backend down) don't drop events. Events are queued after the sanitizer, so
+only redacted data is ever stored. Two `PulseStorage` implementations ship in
+`pulse_dev`:
+
+- `InMemoryPulseStorage` (the default) survives transient network failures within a
+  process lifetime, but not an app restart or kill.
+- `FilePulseStorage` keeps events in a JSON Lines file in a directory the app
+  supplies, so they survive restarts and crashes. Events are read back with
+  `PulseEvent.tryFromJson`; unreadable lines are skipped. The file is capped by
+  `maxBytes` (oldest dropped first). File access sits behind a conditional import
+  (`storage/file_backend.dart`), so `dart:io` is never reached on the web, where it
+  keeps events in memory only.
+
+`EventPipeline.fromConfig` calls `EventQueue.flushStored()` on startup, so events
+left from a previous run are sent without waiting for a new event.
 
 ## Privacy
 

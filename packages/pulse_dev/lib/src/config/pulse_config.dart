@@ -10,6 +10,7 @@ import '../pipeline/event_processor.dart';
 import '../sanitization/default_sanitizer.dart';
 import '../sanitization/pulse_sanitization_config.dart';
 import '../sanitization/pulse_sanitizer.dart';
+import '../storage/file_pulse_storage.dart' show FilePulseStorage;
 import '../storage/in_memory_pulse_storage.dart';
 import '../storage/pulse_storage.dart';
 import '../transport/no_op_transport.dart';
@@ -103,8 +104,9 @@ final class PulseConfig {
 
   /// The local storage used to queue events.
   ///
-  /// Defaults to [InMemoryPulseStorage]. Provide a persistent implementation
-  /// to ensure events survive application restarts.
+  /// Defaults to [InMemoryPulseStorage]. Use [FilePulseStorage] (or your own
+  /// persistent implementation) so events survive application restarts;
+  /// events left from a previous run are sent when Pulse starts.
   final PulseStorage? storage;
 
   /// The maximum number of events to hold in the queue.

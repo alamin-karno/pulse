@@ -10,6 +10,19 @@
   Invalid input throws a `FormatException` naming the field; an unknown
   breadcrumb level or error source (from a newer SDK) reads as `info` /
   `null`. This is groundwork for persistent offline storage.
+- `FilePulseStorage`, a `PulseStorage` that keeps queued events in a JSON Lines
+  file so they survive an app restart or crash. It adds no dependency: the app
+  passes the `directory`. It is capped by `maxBytes` (default 1 MiB, oldest
+  dropped first), skips lines it can't read back, never throws (it falls back
+  to memory if the disk fails), and keeps events in memory only on the web
+  (`FilePulseStorage.isSupported` is `false` there).
+- `EventQueue.flushStored()` starts sending events already in storage.
+
+### Changed
+- `EventPipeline.fromConfig` now calls `EventQueue.flushStored()`, so events a
+  persistent storage kept from a previous run are sent when Pulse starts instead
+  of waiting for the next captured event. With the default in-memory storage
+  nothing changes.
 
 ## 0.2.0
 

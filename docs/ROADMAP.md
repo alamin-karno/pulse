@@ -11,7 +11,7 @@
 | 4     | Privacy & sanitization engine                                | Done                                      |
 | 5     | Network intelligence (`pulse_http`, `pulse_dio`)             | Done                                      |
 | 6     | Performance intelligence (transactions/spans)                | Done                                      |
-| 7     | Offline event queue                                          | Done, **in-memory only** (see open items) |
+| 7     | Offline event queue                                          | Done; persistent storage (Unreleased)     |
 | 8     | Debug Inspector overlay                                      | Done                                      |
 
 ## Open items from the Phase 0–8 release (not cloud — fix these before/alongside a 1.0)
@@ -44,8 +44,8 @@ be pulled into GitHub issues.
 - **Done (0.2.0)**: `PulseEventObserver` is re-exported from
   `pulse_dev_flutter`, so `Pulse.addEventObserver` works without a direct
   `pulse_dev` import.
-- **Still open**: persistent (disk-backed) offline storage — the queue is in-memory
-  only and does not survive an app restart. Planned for 0.3.0; see *Next* below.
+- **Done (Unreleased)**: persistent (disk-backed) offline storage —
+  `FilePulseStorage` in `pulse_dev`; see *Next* below.
 
 ## Shipped in 0.2.0
 
@@ -73,13 +73,12 @@ here touches cloud work (Phases 9+).
    `PulseEvent.tryFromJson` returns `null` for corrupt or unknown records, so
    storage can skip them instead of throwing. Every event type, `PulseContext`,
    `PulseUser`, `PulseErrorDetails` and `PulseSpan` has a `fromJson`.
-2. **Persistent offline storage** — the last open item from the 0.1 audit. A
-   disk-backed `PulseStorage` so queued events survive an app restart. It has to
-   be web-safe (a file on IO platforms, a web-storage fallback or in-memory on
-   web), keep `pulse_dev` Flutter-free, and cap size by count and bytes, dropping
-   the oldest events first. Decide first: where it lives (`pulse_dev_flutter` or
-   a new `pulse_storage` package) and which dependency, if any (`path_provider`,
-   `shared_preferences`, or plain files).
+2. **Done (Unreleased)**: **Persistent offline storage** — the last open item
+   from the 0.1 audit. `FilePulseStorage` in `pulse_dev` keeps queued events in a
+   JSON Lines file, with no new dependency: the app passes the directory (for
+   example from `path_provider`). It's opt-in, capped by `maxBytes`, keeps events
+   in memory only on the web, and events left from a previous run are sent when
+   Pulse starts.
 3. **Ready-made transports** — today only `NoOpTransport` ships, so every user
    has to write a transport before events go anywhere. Candidates:
    - a console/log transport for development;

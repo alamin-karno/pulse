@@ -82,6 +82,9 @@ final class EventPipeline {
       clock: const SystemClock(),
       maxQueueSize: config.maxQueueSize,
     );
+    // Send anything a persistent storage kept from a previous run, without
+    // waiting for the next captured event.
+    queue.flushStored();
 
     return EventPipeline(
       processors: config.processors,

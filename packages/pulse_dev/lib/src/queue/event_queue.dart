@@ -3,6 +3,7 @@ import 'dart:math';
 
 import '../events/pulse_event.dart';
 import '../logging/pulse_logger.dart';
+import '../storage/file_pulse_storage.dart' show FilePulseStorage;
 import '../storage/pulse_storage.dart';
 import '../transport/pulse_transport.dart';
 import '../utils/clock.dart';
@@ -69,6 +70,14 @@ final class EventQueue {
 
     _triggerFlush();
   }
+
+  /// Starts sending events already in storage, such as those a
+  /// [FilePulseStorage] kept from a previous run.
+  ///
+  /// Returns immediately; sending happens in the background, as after
+  /// [enqueue]. Does nothing if the queue is closed, already sending, or
+  /// backing off after a failure. Never throws.
+  void flushStored() => _triggerFlush();
 
   void _triggerFlush() {
     if (_isFlushing || _isClosed) return;
