@@ -52,6 +52,9 @@ void main() async {
       dsn: 'https://your-key@ingest.example.com/your-project-id',
       environment: 'production',
       release: '1.0.0+1',
+      // Where events go. ConsoleTransport prints them while you set things
+      // up; see pulse_http's PulseHttpTransport to send them to an endpoint.
+      transport: ConsoleTransport(output: debugPrint),
     ),
   );
 

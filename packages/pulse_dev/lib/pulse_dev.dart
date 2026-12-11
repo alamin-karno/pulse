@@ -74,6 +74,7 @@ export 'src/performance/pulse_performance_config.dart';
 export 'src/performance/pulse_transaction.dart';
 
 // ── Transport ──────────────────────────────────────────────────────────────
+export 'src/transport/console_transport.dart';
 export 'src/transport/no_op_transport.dart';
 export 'src/transport/pulse_transport.dart';
 

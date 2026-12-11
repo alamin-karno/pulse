@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Added
+- `ConsoleTransport` is re-exported, and the Quick Start shows it.
 - `FilePulseStorage` and `InMemoryPulseStorage` are re-exported, so apps can
   keep unsent events on disk without a direct `pulse_dev` import. The README
   shows how to use it with `path_provider`.

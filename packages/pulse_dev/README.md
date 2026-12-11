@@ -23,7 +23,7 @@ which builds on this package and provides the `Pulse` static API.
 - 🌐 **Network monitoring** — framework-agnostic `PulseNetworkObserver`; adapters for `dio` and `package:http` sold separately
 - ⚡ **Performance tracking** — transactions, spans, and slow operation detection
 - 💾 **Offline queue** — FIFO event queue with exponential backoff, configurable retry, and expiration
-- 🔌 **Pluggable transport** — implement `PulseTransport` to send events anywhere
+- 🔌 **Pluggable transport** — `ConsoleTransport` for development, `PulseHttpTransport` (in `pulse_http`) for any JSON endpoint, or implement `PulseTransport` to send events anywhere
 - 🧪 **Fully testable** — injectable `Clock`, `IdGenerator`, `PulseTransport`, and `PulseStorage`
 
 ---
@@ -75,9 +75,28 @@ try {
 
 ---
 
+## Built-in Transports
+
+Without a transport, events are captured but go nowhere (`NoOpTransport`).
+Two ready-made transports ship with Pulse:
+
+- **`ConsoleTransport`** (this package) prints a one-line summary of each event,
+  useful while setting Pulse up. Pass `includeJson: true` to also print the full
+  event, and `output:` to redirect the lines (in Flutter, `debugPrint`).
+
+  ```dart
+  PulseConfig(dsn: '...', transport: const ConsoleTransport())
+  ```
+
+- **`PulseHttpTransport`** (in [`pulse_http`](https://pub.dev/packages/pulse_http))
+  POSTs each event as JSON to an endpoint you choose, and tells the queue
+  whether to retry from the response status.
+
+---
+
 ## Custom Transport
 
-Implement `PulseTransport` to deliver events to your backend:
+Implement `PulseTransport` to deliver events anywhere else:
 
 ```dart
 import 'dart:convert';
