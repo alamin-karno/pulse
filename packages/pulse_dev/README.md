@@ -122,6 +122,27 @@ final class MyHttpTransport implements PulseTransport {
 
 ---
 
+## Reading Events Back
+
+`toJson()` has a matching `PulseEvent.fromJson`, which returns the right
+subtype for the stored `type`. Use it to read events you saved yourself, for
+example in a custom `PulseStorage` or a transport that buffers to disk:
+
+```dart
+final json = jsonEncode(event.toJson());
+
+// Later:
+final restored = PulseEvent.fromJson(jsonDecode(json) as Map<String, dynamic>);
+
+// Skips corrupt or unknown records instead of throwing:
+final maybe = PulseEvent.tryFromJson(jsonDecode(json));
+```
+
+`fromJson` throws a `FormatException` naming the bad field. Durations keep
+whole milliseconds, and stack traces come back as `StackTrace.fromString`.
+
+---
+
 ## Custom Sanitizer
 
 Override sensitive data redaction for your organisation's needs:

@@ -64,6 +64,32 @@ final class ExceptionEvent extends PulseEvent {
     super.schemaVersion,
   }) : super(type: PulseEventType.exception);
 
+  /// Reads a [ExceptionEvent] from the map produced by [toJson].
+  ///
+  /// Throws a [FormatException] if a required field is missing or has the
+  /// wrong type. See [PulseEvent.fromJson].
+  factory ExceptionEvent.fromJson(Map<String, dynamic> json) {
+    final b =
+        _BaseFields.read(json, 'ExceptionEvent', PulseEventType.exception);
+    final r = b.reader;
+    return ExceptionEvent(
+      id: b.id,
+      timestamp: b.timestamp,
+      sdkVersion: b.sdkVersion,
+      appVersion: b.appVersion,
+      environment: b.environment,
+      platform: b.platform,
+      context: b.context,
+      schemaVersion: b.schemaVersion,
+      exceptionType: r.string('exception_type'),
+      message: r.string('message'),
+      handled: r.boolean('handled'),
+      stackTrace: r.optStackTrace('stack_trace'),
+      breadcrumbs: r.list('breadcrumbs', BreadcrumbEvent.fromJson),
+      details: _readDetails(r),
+    );
+  }
+
   @override
   ExceptionEvent copyWithContext(PulseContext context) => ExceptionEvent(
         id: id,

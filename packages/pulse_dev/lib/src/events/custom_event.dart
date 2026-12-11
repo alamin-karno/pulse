@@ -51,6 +51,27 @@ final class CustomEvent extends PulseEvent {
     super.schemaVersion,
   }) : super(type: PulseEventType.custom);
 
+  /// Reads a [CustomEvent] from the map produced by [toJson].
+  ///
+  /// Throws a [FormatException] if a required field is missing or has the
+  /// wrong type. See [PulseEvent.fromJson].
+  factory CustomEvent.fromJson(Map<String, dynamic> json) {
+    final b = _BaseFields.read(json, 'CustomEvent', PulseEventType.custom);
+    final r = b.reader;
+    return CustomEvent(
+      id: b.id,
+      timestamp: b.timestamp,
+      sdkVersion: b.sdkVersion,
+      appVersion: b.appVersion,
+      environment: b.environment,
+      platform: b.platform,
+      context: b.context,
+      schemaVersion: b.schemaVersion,
+      name: r.string('name'),
+      properties: r.optMap('properties') ?? const {},
+    );
+  }
+
   /// Returns a copy of this [CustomEvent] with [properties] replaced.
   ///
   /// Used internally by [DefaultSanitizer] to produce a sanitized copy

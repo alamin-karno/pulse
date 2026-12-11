@@ -1,3 +1,16 @@
+## Unreleased
+
+### Added
+- `PulseEvent.fromJson` reads a serialized event back into its subtype (by
+  the `type` field), and `PulseEvent.tryFromJson` does the same but returns
+  `null` for invalid input instead of throwing. Every event type, plus
+  `PulseContext`, `PulseUser`, `PulseErrorDetails` and `PulseSpan`, has its
+  own `fromJson`. A round trip keeps every field, except that durations keep
+  whole milliseconds and stack traces come back as `StackTrace.fromString`.
+  Invalid input throws a `FormatException` naming the field; an unknown
+  breadcrumb level or error source (from a newer SDK) reads as `info` /
+  `null`. This is groundwork for persistent offline storage.
+
 ## 0.2.0
 
 ### Added
