@@ -1,3 +1,10 @@
+## Unreleased
+
+### Added
+- `FilePulseStorage` and `InMemoryPulseStorage` are re-exported, so apps can
+  keep unsent events on disk without a direct `pulse_dev` import. The README
+  shows how to use it with `path_provider`.
+
 ## 0.2.0
 
 Requires `pulse_dev` `^0.2.0`.

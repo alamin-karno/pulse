@@ -60,6 +60,8 @@ export 'package:pulse_dev/pulse_dev.dart'
         PulseStorage,
         // Default implementations
         NoOpTransport,
+        InMemoryPulseStorage,
+        FilePulseStorage,
         DefaultSanitizer,
         NoOpLogger,
         // Pipeline

@@ -302,6 +302,30 @@ Pulse.removeEventObserver(observer);
 Observers are called synchronously on the pipeline; keep `onEvent` cheap.
 An exception thrown by an observer is caught and logged, never rethrown.
 
+### 10. Keep unsent events across restarts
+
+Events wait in an in-memory queue until the transport accepts them, so a
+crash or an app kill while offline loses them. To keep them on disk, pass a
+`FilePulseStorage`. Pulse doesn't pick the directory or add a plugin, so get
+one from [`path_provider`](https://pub.dev/packages/path_provider):
+
+```dart
+import 'package:path_provider/path_provider.dart';
+
+final dir = await getApplicationSupportDirectory();
+await Pulse.initialize(
+  PulseConfig(
+    dsn: '...',
+    transport: MyTransport(),
+    storage: FilePulseStorage(directory: '${dir.path}/pulse'),
+  ),
+);
+```
+
+Events left from the previous run are sent when Pulse starts. Only sanitized
+events are written, the file is capped at 1 MiB by default (`maxBytes`), and on
+the web events stay in memory.
+
 ---
 
 ## Configuration Reference
@@ -322,6 +346,8 @@ PulseConfig(
   minLogLevel: BreadcrumbLevel.info,              // lowest Pulse.log level kept
   captureDebugPrint: false,                       // record debugPrint lines
   transport: MyCustomTransport(),                 // custom delivery backend
+  storage: FilePulseStorage(directory: dirPath),  // keep unsent events on disk
+  maxQueueSize: 100,                              // most events kept queued
   sanitizer: MyCustomSanitizer(),                 // custom privacy rules
   logger: MyDebugLogger(),                        // custom SDK logging
   processors: [MyEnrichmentProcessor()],          // event enrichment chain
