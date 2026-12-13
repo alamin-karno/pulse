@@ -5,6 +5,14 @@
 - `FilePulseStorage` and `InMemoryPulseStorage` are re-exported, so apps can
   keep unsent events on disk without a direct `pulse_dev` import. The README
   shows how to use it with `path_provider`.
+- `Pulse.captureException` and `Pulse.captureError` take an optional
+  `fingerprint` that replaces the default grouping key.
+
+### Changed
+- The inspector's Errors tab groups by the event's `fingerprint`. Default
+  grouping is the same as before, except that a fallback to the message now
+  uses only its first line (up to 200 characters), and frames from
+  `pulse_http` and `pulse_dio` are skipped like other Pulse frames.
 
 ## 0.2.0
 

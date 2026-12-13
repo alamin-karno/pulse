@@ -157,11 +157,15 @@ final class PulseClient {
   ///
   /// Set [handled] to `false` when calling from an error integration to
   /// indicate the exception was not explicitly caught by application code.
+  ///
+  /// [fingerprint] replaces the default grouping key; see
+  /// [ExceptionEvent.fingerprint].
   void captureException(
     Object exception, {
     StackTrace? stackTrace,
     bool handled = true,
     PulseErrorDetails? details,
+    String? fingerprint,
   }) {
     if (!_config.enabled) return;
 
@@ -180,6 +184,7 @@ final class PulseClient {
         breadcrumbs: _breadcrumbBuffer.breadcrumbs,
         handled: handled,
         details: details,
+        fingerprint: fingerprint,
       );
 
       _pipeline.process(event);
@@ -194,10 +199,14 @@ final class PulseClient {
   }
 
   /// Captures a Dart [Error] and sends it through the event pipeline.
+  ///
+  /// [fingerprint] replaces the default grouping key; see
+  /// [ErrorEvent.fingerprint].
   void captureError(
     Object error, {
     StackTrace? stackTrace,
     PulseErrorDetails? details,
+    String? fingerprint,
   }) {
     if (!_config.enabled) return;
 
@@ -215,6 +224,7 @@ final class PulseClient {
         stackTrace: stackTrace,
         breadcrumbs: _breadcrumbBuffer.breadcrumbs,
         details: details,
+        fingerprint: fingerprint,
       );
 
       _pipeline.process(event);

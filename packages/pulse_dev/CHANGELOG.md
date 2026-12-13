@@ -21,12 +21,27 @@
   event (and optionally the full JSON) for development. `output` redirects the
   lines (for example to `debugPrint`); it never throws and always reports
   success.
+- `ErrorEvent.fingerprint` and `ExceptionEvent.fingerprint`: a key that groups
+  events caused by the same problem, so a transport or backend can group the
+  way the inspector does. It is serialized as `fingerprint` and left out when
+  `null`. `copyWithFingerprint` changes it from an `EventProcessor`.
+- `PulseFingerprint.compute` gives the default key, `type|where`, where
+  `where` is the first stack frame from app code (without the column), the
+  culprit widget's location, or the message's first line (up to 200
+  characters). Frames from Dart, Flutter and Pulse packages are skipped and
+  absolute `file:` paths are shortened. `PulseFingerprint.topAppFrame` returns
+  just that frame.
 
 ### Changed
 - `EventPipeline.fromConfig` now calls `EventQueue.flushStored()`, so events a
   persistent storage kept from a previous run are sent when Pulse starts instead
   of waiting for the next captured event. With the default in-memory storage
   nothing changes.
+- `EventPipeline` fills in the default fingerprint of an error or exception
+  that has none. It runs after the sanitizer, so the key is built from the
+  sanitized event, and a fingerprint set earlier is kept.
+- `DefaultSanitizer` runs `stringRedactionPatterns` over a fingerprint that
+  was set before the pipeline.
 
 ## 0.2.0
 

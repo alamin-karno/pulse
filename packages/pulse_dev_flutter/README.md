@@ -207,6 +207,14 @@ try {
 }
 ```
 
+Errors are grouped by type and the first stack frame from your code; the key is
+sent as the event's `fingerprint`. Pass your own to group differently, for
+example every failure of one call together:
+
+```dart
+Pulse.captureException(e, stackTrace: st, fingerprint: 'dashboard-load');
+```
+
 ### 7. Navigation, lifecycle, tags and user
 
 Add `PulseNavigatorObserver` to record each push/pop/replace/remove as a
@@ -263,10 +271,11 @@ Tap the floating `💚` button to open the inspector. Browse errors, breadcrumbs
 network requests, performance transactions, and SDK status — all offline.
 
 The **Errors** tab groups repeats of the same error into one row with a `×N`
-count. Errors are the same when they have the same type and the same first
-stack frame from your code. Each row shows the culprit widget, its location
-and the route. Tapping a row opens the newest occurrence. This grouping
-happens only in the inspector on the device.
+count. Errors are the same when they have the same `fingerprint`: by default
+the same type and the same first stack frame from your code. Each row shows
+the culprit widget, its location and the route. Tapping a row opens the newest
+occurrence. The fingerprint is sent with the event, so a backend can group the
+same way.
 
 The **Network** tab has a filter bar. Terms are combined with AND:
 

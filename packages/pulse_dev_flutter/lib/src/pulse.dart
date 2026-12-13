@@ -91,11 +91,26 @@ abstract final class Pulse {
   ///   Pulse.captureException(e, stackTrace: st);
   /// }
   /// ```
+  ///
+  /// Events are grouped by type and the first stack frame from app code. Pass
+  /// [fingerprint] to group them another way, for example every failure of
+  /// one API call together:
+  ///
+  /// ```dart
+  /// Pulse.captureException(e, stackTrace: st, fingerprint: 'profile-load');
+  /// ```
+  ///
+  /// See [ExceptionEvent.fingerprint].
   static void captureException(
     Object exception, {
     StackTrace? stackTrace,
+    String? fingerprint,
   }) {
-    _client?.captureException(exception, stackTrace: stackTrace);
+    _client?.captureException(
+      exception,
+      stackTrace: stackTrace,
+      fingerprint: fingerprint,
+    );
   }
 
   /// Captures a Dart [Error] and sends it through the event pipeline.
@@ -111,11 +126,19 @@ abstract final class Pulse {
   ///   Pulse.captureError(e, stackTrace: st);
   /// }
   /// ```
+  ///
+  /// Pass [fingerprint] to replace the default grouping key; see
+  /// [ErrorEvent.fingerprint].
   static void captureError(
     Object error, {
     StackTrace? stackTrace,
+    String? fingerprint,
   }) {
-    _client?.captureError(error, stackTrace: stackTrace);
+    _client?.captureError(
+      error,
+      stackTrace: stackTrace,
+      fingerprint: fingerprint,
+    );
   }
 
   /// Adds a breadcrumb to the in-memory buffer.
