@@ -29,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   development. **pulse_http**: `PulseHttpTransport` POSTs each event as JSON to an
   endpoint you choose, with retry decided by the response status.
   **pulse_dev_flutter**: re-exports `ConsoleTransport`.
+- Error grouping travels with the event. **pulse_dev**: `ErrorEvent` and
+  `ExceptionEvent` have a `fingerprint`, which the pipeline fills in after
+  sanitization, and `PulseFingerprint` computes the default (type plus the
+  first stack frame from app code). **pulse_dev_flutter**:
+  `Pulse.captureException` and `Pulse.captureError` take a `fingerprint` to
+  group differently, and the inspector groups by the event's fingerprint.
 
 ## 0.2.0
 

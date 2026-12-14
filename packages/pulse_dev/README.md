@@ -19,6 +19,7 @@ which builds on this package and provides the `Pulse` static API.
 
 - 📦 **Typed event model** — `ErrorEvent`, `ExceptionEvent`, `BreadcrumbEvent`, `CustomEvent`, `NetworkEvent`, `TransactionEvent`
 - 🔀 **Composable pipeline** — pluggable `EventProcessor` chain → sanitizer → transport
+- 🧩 **Error grouping** — every error and exception carries a `fingerprint` (type + first app stack frame), so any transport or backend can group repeats
 - 🔒 **Privacy-first sanitization** — recursive PII redaction for 20+ sensitive key patterns out of the box
 - 🌐 **Network monitoring** — framework-agnostic `PulseNetworkObserver`; adapters for `dio` and `package:http` sold separately
 - ⚡ **Performance tracking** — transactions, spans, and slow operation detection
@@ -235,6 +236,36 @@ final class EnvironmentTagProcessor implements EventProcessor {
   }
 }
 ```
+
+---
+
+## Error Grouping
+
+Every `ErrorEvent` and `ExceptionEvent` that leaves the pipeline has a
+`fingerprint`: a key shared by events caused by the same problem. By default it
+is the type plus the first stack frame from app code, for example
+`StateError|CartPage.build (package:shop/cart_page.dart:42)`. Without an app
+frame it falls back to the culprit widget's location, then to the message's
+first line. The default is computed after sanitization; `PulseFingerprint.compute`
+gives the same key for an event that has none.
+
+To group differently, set the fingerprint before the pipeline runs, from a
+processor:
+
+```dart
+final class GroupTimeouts implements EventProcessor {
+  @override
+  PulseEvent? process(PulseEvent event) => switch (event) {
+        ExceptionEvent(exceptionType: 'TimeoutException') =>
+          event.copyWithFingerprint('timeouts'),
+        _ => event,
+      };
+}
+```
+
+or, in Flutter, with `Pulse.captureException(e, stackTrace: st, fingerprint: 'timeouts')`.
+A fingerprint you set is kept; `DefaultSanitizer` runs its
+`stringRedactionPatterns` over it.
 
 ---
 

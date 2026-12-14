@@ -51,6 +51,7 @@ export 'src/events/pulse_event.dart'
         kPulseSdkVersion,
         kPulseEventSchemaVersion;
 export 'src/events/pulse_event_type.dart';
+export 'src/events/pulse_fingerprint.dart';
 
 // ── Breadcrumbs ────────────────────────────────────────────────────────────
 export 'src/breadcrumbs/breadcrumb_buffer.dart';

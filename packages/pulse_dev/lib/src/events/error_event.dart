@@ -34,6 +34,19 @@ final class ErrorEvent extends PulseEvent {
   /// errors: library, context, culprit widget and its location).
   final PulseErrorDetails? details;
 
+  /// The key that groups this event with others caused by the same problem.
+  ///
+  /// The pipeline fills it in after sanitization when it is `null`, using
+  /// `PulseFingerprint.compute`: the type plus the first stack frame from app
+  /// code, the culprit widget's location, or the message's first line.
+  ///
+  /// To group differently, set it before the pipeline runs, either with the
+  /// `fingerprint` argument of `Pulse.captureException` and
+  /// `Pulse.captureError` or from an [EventProcessor] with
+  /// [copyWithFingerprint]. A value set that way is kept as given, apart from
+  /// sanitization.
+  final String? fingerprint;
+
   /// Creates an [ErrorEvent].
   const ErrorEvent({
     required super.id,
@@ -48,6 +61,7 @@ final class ErrorEvent extends PulseEvent {
     required this.breadcrumbs,
     this.stackTrace,
     this.details,
+    this.fingerprint,
     super.schemaVersion,
   }) : super(type: PulseEventType.error);
 
@@ -72,6 +86,7 @@ final class ErrorEvent extends PulseEvent {
       stackTrace: r.optStackTrace('stack_trace'),
       breadcrumbs: r.list('breadcrumbs', BreadcrumbEvent.fromJson),
       details: _readDetails(r),
+      fingerprint: r.optString('fingerprint'),
     );
   }
 
@@ -89,6 +104,7 @@ final class ErrorEvent extends PulseEvent {
         breadcrumbs: breadcrumbs,
         stackTrace: stackTrace,
         details: details,
+        fingerprint: fingerprint,
         schemaVersion: schemaVersion,
       );
 
@@ -109,6 +125,7 @@ final class ErrorEvent extends PulseEvent {
         breadcrumbs: breadcrumbs,
         stackTrace: stackTrace,
         details: details,
+        fingerprint: fingerprint,
         schemaVersion: schemaVersion,
       );
 
@@ -120,6 +137,7 @@ final class ErrorEvent extends PulseEvent {
         if (stackTrace != null) 'stack_trace': stackTrace.toString(),
         'breadcrumbs': breadcrumbs.map((b) => b.toJson()).toList(),
         if (details != null) 'details': details!.toJson(),
+        if (fingerprint != null) 'fingerprint': fingerprint,
       };
 
   /// Returns a copy of this event with [details] replaced.
@@ -138,6 +156,28 @@ final class ErrorEvent extends PulseEvent {
         breadcrumbs: breadcrumbs,
         stackTrace: stackTrace,
         details: details,
+        fingerprint: fingerprint,
+        schemaVersion: schemaVersion,
+      );
+
+  /// Returns a copy of this event with [fingerprint] replaced.
+  ///
+  /// Use it from an [EventProcessor] to choose how this event is grouped.
+  /// Passing `null` lets the pipeline compute the default again.
+  ErrorEvent copyWithFingerprint(String? fingerprint) => ErrorEvent(
+        id: id,
+        timestamp: timestamp,
+        sdkVersion: sdkVersion,
+        appVersion: appVersion,
+        environment: environment,
+        platform: platform,
+        context: context,
+        errorType: errorType,
+        message: message,
+        breadcrumbs: breadcrumbs,
+        stackTrace: stackTrace,
+        details: details,
+        fingerprint: fingerprint,
         schemaVersion: schemaVersion,
       );
 

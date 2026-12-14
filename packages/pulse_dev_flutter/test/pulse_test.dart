@@ -94,6 +94,22 @@ void main() {
       final event = transport.captured.last as ExceptionEvent;
       expect(event.breadcrumbs, hasLength(2));
     });
+
+    test('gets a default fingerprint, or the one passed in', () async {
+      final transport = CapturingTransport();
+      await Pulse.initialize(testConfig(transport: transport));
+
+      Pulse.captureException(const FormatException('bad format'));
+      Pulse.captureException(
+        const FormatException('bad format'),
+        fingerprint: 'profile-load',
+      );
+
+      await Future<void>.delayed(Duration.zero);
+      final events = transport.captured.cast<ExceptionEvent>();
+      expect(events.first.fingerprint, startsWith('FormatException|'));
+      expect(events.last.fingerprint, 'profile-load');
+    });
   });
 
   group('Pulse.captureError', () {
@@ -105,6 +121,16 @@ void main() {
 
       await Future<void>.delayed(Duration.zero);
       expect(transport.captured.first, isA<ErrorEvent>());
+    });
+
+    test('passes the fingerprint through', () async {
+      final transport = CapturingTransport();
+      await Pulse.initialize(testConfig(transport: transport));
+
+      Pulse.captureError(ArgumentError('bad arg'), fingerprint: 'args');
+
+      await Future<void>.delayed(Duration.zero);
+      expect((transport.captured.single as ErrorEvent).fingerprint, 'args');
     });
 
     test('is a no-op before initialize', () {

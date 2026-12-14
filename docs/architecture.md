@@ -23,7 +23,7 @@ Every event — error, exception, breadcrumb, custom, network, transaction — f
 the same mandatory pipeline before it can leave the process:
 
 ```
-Capture ──> EventProcessor(s) ──> SanitizingProcessor ──> PulseTransport
+Capture ──> EventProcessor(s) ──> SanitizingProcessor ──> Fingerprint ──> PulseTransport
 ```
 
 - **Capture**: an integration point (`FlutterError.onError`, `runZonedGuarded`,
@@ -35,6 +35,14 @@ Capture ──> EventProcessor(s) ──> SanitizingProcessor ──> PulseTrans
   sensitive keys (`password`, `token`, `authorization`, `api_key`, etc.) from event
   payloads, headers, and breadcrumb data. This stage cannot be disabled or bypassed —
   see [Privacy](#privacy) below.
+- **Fingerprint**: an `ErrorEvent` or `ExceptionEvent` without a `fingerprint`
+  gets the default from `PulseFingerprint.compute` — the type plus the first stack
+  frame from app code, else the culprit widget's location, else the message's first
+  line. It runs after the sanitizer so the key is built only from sanitized fields.
+  A fingerprint set earlier (`Pulse.captureException(fingerprint:)` or a processor's
+  `copyWithFingerprint`) is kept, and `DefaultSanitizer` runs its string patterns
+  over it. The inspector's Errors tab groups by this field, and any transport or
+  backend can do the same.
 - **PulseTransport**: the only place bytes leave the SDK. `PulseConfig.transport`
   defaults to a no-op/local implementation; real transport is entirely the
   developer's choice (self-hosted, third-party, or Pulse Cloud once it exists).

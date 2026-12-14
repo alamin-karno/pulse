@@ -91,10 +91,13 @@ here touches cloud work (Phases 9+).
    - **Timed retry** — after a retryable failure the queue backs off, but
      nothing retries when the backoff ends; the next attempt waits for a new
      event or the next startup.
-4. **Event fingerprint on the event** — the inspector already groups errors
-   (`errorFingerprint` in `pulse_dev_flutter`). Moving the fingerprint into
-   `pulse_dev` as a field on error and exception events lets any transport or
-   backend group the same way. It could be overridable per event.
+4. **Done (Unreleased)**: **Event fingerprint on the event** — `ErrorEvent` and
+   `ExceptionEvent` carry a `fingerprint`, filled in by the pipeline after
+   sanitization from `PulseFingerprint.compute` (the logic the inspector used).
+   It can be set per event with `Pulse.captureException(fingerprint:)` /
+   `Pulse.captureError(fingerprint:)` or from a processor, and the inspector
+   groups by it. Not done: normalizing variable parts of messages (ids,
+   numbers) in the message fallback — left to a backend or a processor.
 5. **1.0 readiness review** — audit the public API surface (what is exported and
    what should stay internal), confirm every public member has dartdoc, and decide
    what has to be stable before committing to 1.0 semver guarantees.

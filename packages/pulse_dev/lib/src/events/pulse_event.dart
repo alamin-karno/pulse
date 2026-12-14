@@ -1,6 +1,7 @@
 import 'package:meta/meta.dart';
 
 import '../context/pulse_context.dart';
+import '../pipeline/event_processor.dart' show EventProcessor;
 import '../utils/json_reader.dart';
 import 'pulse_event_type.dart';
 

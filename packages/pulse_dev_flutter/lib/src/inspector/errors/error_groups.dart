@@ -1,7 +1,5 @@
 import 'package:pulse_dev/pulse_dev.dart';
 
-import '../../integrations/flutter_error_integration.dart';
-
 /// Errors and exceptions that share a fingerprint, newest first.
 ///
 /// Grouping is local to the inspector on this device. It is not the
@@ -37,10 +35,13 @@ final class ErrorGroup {
   PulseErrorDetails? get details => errorDetails(latest);
 
   /// The first frame from app code in the newest stack trace, if any.
-  String? get topUserFrame => topUserFrameOf(_stackOf(latest));
+  String? get topUserFrame => PulseFingerprint.topAppFrame(_stackOf(latest));
 }
 
-/// Groups [events] (errors and exceptions) by [errorFingerprint].
+/// Groups [events] (errors and exceptions) by their fingerprint.
+///
+/// Uses the event's own fingerprint, which the pipeline fills in, and falls
+/// back to [PulseFingerprint.compute] for an event that has none.
 ///
 /// Groups are ordered by their newest occurrence, newest first.
 List<ErrorGroup> groupErrors(Iterable<PulseEvent> events) {
@@ -50,27 +51,22 @@ List<ErrorGroup> groupErrors(Iterable<PulseEvent> events) {
     ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
   final groups = <String, List<PulseEvent>>{}; // insertion-ordered
   for (final event in sorted) {
-    groups.putIfAbsent(errorFingerprint(event), () => []).add(event);
+    groups.putIfAbsent(fingerprintOf(event), () => []).add(event);
   }
   return [
     for (final entry in groups.entries) ErrorGroup(entry.key, entry.value),
   ];
 }
 
-/// The grouping key for an error: its type plus where it happened.
-///
-/// "Where" is the first stack frame from app code; failing that, the culprit
-/// widget's location; failing that, the message.
-String errorFingerprint(PulseEvent event) {
-  final where = topUserFrameOf(_stackOf(event)) ??
-      errorDetails(event)?.location ??
-      switch (event) {
-        ExceptionEvent(:final message) => message,
-        ErrorEvent(:final message) => message,
-        _ => '',
-      };
-  return '${errorType(event)}|$where';
-}
+/// The grouping key of [event]: its fingerprint, or the default one.
+String fingerprintOf(PulseEvent event) =>
+    switch (event) {
+      ErrorEvent(:final fingerprint?) => fingerprint,
+      ExceptionEvent(:final fingerprint?) => fingerprint,
+      _ => null,
+    } ??
+    PulseFingerprint.compute(event) ??
+    '';
 
 /// The exception or error type name of [event].
 String errorType(PulseEvent event) => switch (event) {
@@ -91,46 +87,3 @@ String? _stackOf(PulseEvent event) => switch (event) {
       ErrorEvent(:final stackTrace) => stackTrace?.toString(),
       _ => null,
     };
-
-const _frameworkPrefixes = [
-  'dart:',
-  'package:flutter/',
-  'package:flutter_test/',
-  'package:pulse_dev/',
-  'package:pulse_dev_flutter/',
-  'package:stack_trace/',
-  'package:test_api/',
-  'package:matcher/',
-];
-
-// VM: "#0      Foo.bar (package:app/foo.dart:12:5)"
-final _vmFrame = RegExp(r'^#\d+\s+(.+?) \((\S+?):(\d+)(?::\d+)?\)$');
-// Web / package:stack_trace: "package:app/foo.dart 12:5  Foo.bar"
-final _webFrame = RegExp(r'^(\S+) (\d+)(?::\d+)?\s+(.+)$');
-
-/// The first frame in [stackTrace] that is not from Dart, Flutter or Pulse,
-/// as `member (location:line)`, or `null` if there is none.
-String? topUserFrameOf(String? stackTrace) {
-  if (stackTrace == null) return null;
-  for (final raw in stackTrace.split('\n')) {
-    final line = raw.trim();
-    String member;
-    String uri;
-    String lineNo;
-    final vm = _vmFrame.firstMatch(line);
-    if (vm != null) {
-      member = vm.group(1)!;
-      uri = vm.group(2)!;
-      lineNo = vm.group(3)!;
-    } else {
-      final web = _webFrame.firstMatch(line);
-      if (web == null) continue;
-      uri = web.group(1)!;
-      lineNo = web.group(2)!;
-      member = web.group(3)!.trim();
-    }
-    if (_frameworkPrefixes.any(uri.startsWith)) continue;
-    return '$member (${FlutterErrorIntegration.relativeLocation(uri)}:$lineNo)';
-  }
-  return null;
-}

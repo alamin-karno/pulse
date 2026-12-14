@@ -38,6 +38,8 @@ import 'pulse_sanitizer.dart';
 ///   (each sanitized as a [BreadcrumbEvent])
 /// - [PulseErrorDetails.context] and [PulseErrorDetails.widget] on errors and
 ///   exceptions, through [PulseSanitizationConfig.stringRedactionPatterns]
+/// - a fingerprint set on an error or exception before the pipeline ran,
+///   through the same patterns
 /// - [NetworkEvent] headers and bodies (see below)
 ///
 /// Free-text fields (error messages, stack traces) are **not** modified by
@@ -114,17 +116,23 @@ final class DefaultSanitizer implements PulseSanitizer {
           _sanitizeMap(event.properties),
         ),
       BreadcrumbEvent() => _sanitizeBreadcrumb(event),
-      ErrorEvent() => _sanitizeErrorDetails(
-          event.breadcrumbs.isEmpty
-              ? event
-              : event
-                  .copyWithBreadcrumbs(_sanitizeBreadcrumbs(event.breadcrumbs)),
+      ErrorEvent() => _sanitizeFingerprint(
+          _sanitizeErrorDetails(
+            event.breadcrumbs.isEmpty
+                ? event
+                : event.copyWithBreadcrumbs(
+                    _sanitizeBreadcrumbs(event.breadcrumbs),
+                  ),
+          ),
         ),
-      ExceptionEvent() => _sanitizeErrorDetails(
-          event.breadcrumbs.isEmpty
-              ? event
-              : event
-                  .copyWithBreadcrumbs(_sanitizeBreadcrumbs(event.breadcrumbs)),
+      ExceptionEvent() => _sanitizeFingerprint(
+          _sanitizeErrorDetails(
+            event.breadcrumbs.isEmpty
+                ? event
+                : event.copyWithBreadcrumbs(
+                    _sanitizeBreadcrumbs(event.breadcrumbs),
+                  ),
+          ),
         ),
       NetworkEvent() => _sanitizeNetwork(event),
       _ => event,
@@ -152,6 +160,23 @@ final class DefaultSanitizer implements PulseSanitizer {
     return switch (event) {
       ErrorEvent() => event.copyWithDetails(sanitized),
       ExceptionEvent() => event.copyWithDetails(sanitized),
+      _ => event,
+    };
+  }
+
+  /// Runs the string patterns over a fingerprint set before the pipeline.
+  PulseEvent _sanitizeFingerprint(PulseEvent event) {
+    final fingerprint = switch (event) {
+      ErrorEvent(:final fingerprint) => fingerprint,
+      ExceptionEvent(:final fingerprint) => fingerprint,
+      _ => null,
+    };
+    if (fingerprint == null) return event;
+    final sanitized = _sanitizeString(fingerprint);
+    if (sanitized == fingerprint) return event;
+    return switch (event) {
+      ErrorEvent() => event.copyWithFingerprint(sanitized),
+      ExceptionEvent() => event.copyWithFingerprint(sanitized),
       _ => event,
     };
   }
