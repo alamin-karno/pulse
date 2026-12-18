@@ -396,9 +396,19 @@ of the trail.
 The Pulse SDK **never crashes your application**. Every integration is isolated:
 
 - SDK internal errors are swallowed and optionally logged via `PulseLogger`
-- `FlutterError.onError` is chained — your existing handler is always called
-- `runZonedGuarded` preserves any existing zone error handler
-- The `PulseInspector` is a pure no-op in release mode
+- `Pulse.initialize` never throws: an integration that can't be installed
+  (for example because `WidgetsFlutterBinding.ensureInitialized()` wasn't
+  called first) is logged and left out
+- `FlutterError.onError` is chained — the handler that was there before Pulse
+  is called first, and Pulse still captures the error if it throws. `Pulse.close()`
+  restores it only if no other handler replaced Pulse's in the meantime
+- `Pulse.run` passes every error on to the surrounding zone after capturing
+  it, so it is still printed and reaches other handlers as it would without
+  Pulse. Errors go to the client that is current when they happen
+- Network capture never fails your request: if recording a request goes
+  wrong, the request carries on untouched
+- The `PulseInspector` is a pure no-op in release mode, and keeps your app's
+  text direction
 
 ---
 

@@ -23,7 +23,7 @@ which builds on this package and provides the `Pulse` static API.
 - 🔒 **Privacy-first sanitization** — recursive PII redaction for 20+ sensitive key patterns out of the box
 - 🌐 **Network monitoring** — framework-agnostic `PulseNetworkObserver`; adapters for `dio` and `package:http` sold separately
 - ⚡ **Performance tracking** — transactions, spans, and slow operation detection
-- 💾 **Offline queue** — FIFO event queue with exponential backoff, configurable retry, and expiration
+- 💾 **Offline queue** — FIFO event queue that retries with exponential backoff and drops breadcrumbs before errors when full
 - 🔌 **Pluggable transport** — `ConsoleTransport` for development, `PulseHttpTransport` (in `pulse_http`) for any JSON endpoint, or implement `PulseTransport` to send events anywhere
 - 🧪 **Fully testable** — injectable `Clock`, `IdGenerator`, `PulseTransport`, and `PulseStorage`
 

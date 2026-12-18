@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math';
 
 import '../config/pulse_config.dart';
 import '../context/pulse_context.dart';
 import '../events/pulse_event.dart';
+import '../logging/pulse_logger.dart';
 import '../pipeline/event_pipeline.dart';
 import '../utils/clock.dart';
 import '../utils/id_generator.dart';
@@ -43,7 +45,49 @@ class PulseNetworkObserver {
         _random = random ?? Random();
 
   /// Captures a completed or failed network request.
+  ///
+  /// Never throws: adapters call it in the middle of the app's own request,
+  /// so an internal failure is logged and the request carries on untouched.
   void capture({
+    required String method,
+    required String url,
+    required Duration duration,
+    required bool success,
+    int? statusCode,
+    int? requestSize,
+    int? responseSize,
+    String? errorCategory,
+    Map<String, String>? requestHeaders,
+    Map<String, String>? responseHeaders,
+    Object? requestBody,
+    Object? responseBody,
+  }) {
+    try {
+      _capture(
+        method: method,
+        url: url,
+        duration: duration,
+        success: success,
+        statusCode: statusCode,
+        requestSize: requestSize,
+        responseSize: responseSize,
+        errorCategory: errorCategory,
+        requestHeaders: requestHeaders,
+        responseHeaders: responseHeaders,
+        requestBody: requestBody,
+        responseBody: responseBody,
+      );
+    } catch (error, stackTrace) {
+      _config.logger.log(
+        PulseLogLevel.error,
+        'Failed to capture a network event.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  void _capture({
     required String method,
     required String url,
     required Duration duration,
@@ -94,11 +138,12 @@ class PulseNetworkObserver {
       responseBody: netConfig.captureBody ? responseBody : null,
     );
 
-    _pipeline.process(event);
+    unawaited(_pipeline.process(event));
   }
 
   String _redactUrl(String urlString, Set<String> sensitiveKeys) {
     if (sensitiveKeys.isEmpty) return urlString;
+    final keys = {for (final key in sensitiveKeys) key.toLowerCase()};
 
     try {
       final uri = Uri.parse(urlString);
@@ -108,8 +153,8 @@ class PulseNetworkObserver {
       bool modified = false;
 
       for (final key in uri.queryParameters.keys) {
-        if (sensitiveKeys.contains(key.toLowerCase())) {
-          newQuery[key] = ['[REDACTED]'];
+        if (keys.contains(key.toLowerCase())) {
+          newQuery[key] = [_config.sanitization.redactedValue];
           modified = true;
         }
       }

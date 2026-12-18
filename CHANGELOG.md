@@ -36,6 +36,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Pulse.captureException` and `Pulse.captureError` take a `fingerprint` to
   group differently, and the inspector groups by the event's fingerprint.
 
+### Fixed
+
+Robustness fixes from the 1.0 readiness review (`docs/1.0-readiness.md`,
+section A).
+
+- **pulse_dev_flutter**: `Pulse.initialize` no longer throws into the app (an
+  integration that can't be installed is logged and skipped); `Pulse.run`
+  uses the current client and passes errors on to the surrounding zone
+  instead of swallowing them; `Pulse.close()` no longer removes a
+  `FlutterError.onError` handler installed after Pulse; the inspector keeps
+  right-to-left apps right-to-left.
+- **pulse_dev**: a throwing processor no longer undoes earlier processors;
+  the queue sends events stored during a flush, retries by itself when a
+  backoff ends, never sends an event twice on close, and drops breadcrumbs
+  before errors when full; network capture never throws; transaction and span
+  names are sanitized; query-parameter redaction matches keys
+  case-insensitively.
+- **pulse_dio**: start times survive interceptors that copy the request
+  options, and bodies that aren't JSON (such as `FormData`) are recorded as a
+  placeholder instead of getting the event dropped.
+- Docs: 23 dartdoc warnings fixed, and docs and READMEs that described
+  behaviour the code doesn't have were corrected.
+
 ## 0.2.0
 
 Navigation, lifecycle, scope, logging and richer Flutter error detail, plus

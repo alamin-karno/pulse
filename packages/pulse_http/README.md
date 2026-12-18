@@ -15,7 +15,7 @@ request and response metrics and forwards them to the Pulse event pipeline.
 
 - ✅ Drop-in replacement for any `http.Client`
 - ✅ Captures HTTP method, URL, status code, duration, and sizes
-- ✅ Integrates with `PulseNetworkConfig` — honour URL redaction, header/body capture settings
+- ✅ Integrates with `PulseNetworkConfig` — honours URL redaction and header capture settings (bodies are never recorded)
 - ✅ Safe failure mode — capture errors never affect your HTTP requests
 - ✅ Properly delegates `close()` to the underlying client
 - ✅ Zero overhead when Pulse is disabled
@@ -94,7 +94,6 @@ PulseConfig(
   network: PulseNetworkConfig(
     enabled: true,
     captureHeaders: false,           // never capture request/response headers
-    captureBody: false,              // never capture request/response body
     sampleRate: 1.0,                 // capture 100% of requests
     redactQueryParameters: const {   // redact these query param values
       'token',
@@ -106,12 +105,12 @@ PulseConfig(
 ```
 
 > [!IMPORTANT]
-> Headers and bodies are **never captured** unless `captureHeaders` and
-> `captureBody` are explicitly set to `true`. Even then, the Pulse sanitizer
-> redacts sensitive headers (`Authorization`, `Cookie`, `Set-Cookie`,
-> `X-Api-Key`, and any header whose name looks like a token or secret) and
-> sensitive fields in map, JSON and form-encoded bodies before the event
-> reaches the transport or the Debug Inspector.
+> Headers are **never captured** unless `captureHeaders` is set to `true`.
+> Even then, the Pulse sanitizer redacts sensitive headers (`Authorization`,
+> `Cookie`, `Set-Cookie`, `X-Api-Key`, and any header whose name looks like a
+> token or secret) before the event reaches the transport or the Debug
+> Inspector. `PulseHttpClient` never records request or response bodies, so
+> `captureBody` has no effect here (it applies to `pulse_dio`).
 
 ---
 
@@ -128,10 +127,9 @@ PulseConfig(
 | Response size | ✅ | — |
 | Request headers | ❌ | Enable via `captureHeaders: true` |
 | Response headers | ❌ | Enable via `captureHeaders: true` |
-| Request body | ❌ | Enable via `captureBody: true` |
-| Response body | ❌ | Enable via `captureBody: true` |
+| Request body | ❌ | Not recorded by `PulseHttpClient` |
+| Response body | ❌ | Not recorded by `PulseHttpClient` |
 | Authorization / Cookie headers | ❌ | Redacted (`[REDACTED]`) when headers are captured |
-| Sensitive body fields | ❌ | Redacted (`[REDACTED]`) when bodies are captured |
 
 ---
 

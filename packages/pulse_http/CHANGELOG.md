@@ -9,6 +9,12 @@
   `PulseHttpClient` it uses the plain client inside it, so its own requests
   are never captured.
 
+### Fixed
+- Docs: the README no longer says `captureBody` records bodies;
+  `PulseHttpClient` never records request or response bodies. Recording
+  failures can no longer affect requests (via `pulse_dev`'s
+  `PulseNetworkObserver.capture`, which now never throws).
+
 ## 0.2.0
 
 ### Changed

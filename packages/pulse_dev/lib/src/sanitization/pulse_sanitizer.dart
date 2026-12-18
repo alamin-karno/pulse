@@ -32,8 +32,9 @@ import '../events/pulse_event.dart';
 /// )
 /// ```
 ///
-/// To extend [DefaultSanitizer], subclass it and call `super.sanitize(event)`
-/// before applying additional redaction.
+/// To extend [DefaultSanitizer], wrap it: call its `sanitize` first, then
+/// apply additional redaction to the result. [DefaultSanitizer] is `final`, so
+/// it can't be subclassed.
 abstract interface class PulseSanitizer {
   /// Returns a sanitized copy of [event].
   ///

@@ -20,6 +20,11 @@ part 'src/pulse_http_transport.dart';
 /// ```
 class PulseHttpClient extends http.BaseClient {
   final http.Client _inner;
+
+  /// The network observer that builds and dispatches the [NetworkEvent]s.
+  ///
+  /// Only the method, URL, status, sizes, duration and headers are reported;
+  /// `PulseHttpClient` does not record request or response bodies.
   final PulseNetworkObserver observer;
 
   /// Creates a [PulseHttpClient] wrapping [_inner].

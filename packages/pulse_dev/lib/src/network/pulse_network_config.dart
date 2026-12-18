@@ -34,6 +34,10 @@ class PulseNetworkConfig {
   /// Even if enabled, fields with sensitive keys in map, list, JSON and
   /// form-encoded bodies are redacted by the `PulseSanitizer`; other body
   /// content (free text, binary) is kept as captured.
+  ///
+  /// Only adapters that pass bodies are affected: `PulseDioInterceptor`
+  /// records them (non-JSON bodies as a placeholder), while
+  /// `PulseHttpClient` never records bodies.
   final bool captureBody;
 
   /// Creates a [PulseNetworkConfig].

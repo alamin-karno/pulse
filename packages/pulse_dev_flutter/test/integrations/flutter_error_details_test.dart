@@ -214,20 +214,104 @@ void main() {
     });
   });
 
-  test('zone errors carry source zone', () async {
-    final done = Completer<void>();
-    ZoneErrorIntegration.run(() {
-      scheduleMicrotask(() {
-        done.complete();
-        throw StateError('async');
-      });
-    }, client);
-    await done.future;
-    await Future<void>.delayed(Duration.zero);
+  group('ZoneErrorIntegration', () {
+    /// Runs [body] through the integration inside an outer zone that records
+    /// what the integration passes on.
+    Future<List<Object>> runGuarded(
+      void Function() body,
+      PulseClient? Function() current,
+    ) async {
+      final forwarded = <Object>[];
+      final done = Completer<void>();
+      runZonedGuarded(
+        () => ZoneErrorIntegration.run(() {
+          body();
+          scheduleMicrotask(done.complete);
+        }, current),
+        (error, _) => forwarded.add(error),
+      );
+      await done.future;
+      await Future<void>.delayed(Duration.zero);
+      return forwarded;
+    }
 
-    expect(
-      exceptions().single.details,
-      const PulseErrorDetails(source: PulseErrorSource.zone),
-    );
+    test('captures with source zone and passes the error on', () async {
+      final forwarded = await runGuarded(
+        () => scheduleMicrotask(() => throw StateError('async')),
+        () => client,
+      );
+
+      expect(
+        exceptions().single.details,
+        const PulseErrorDetails(source: PulseErrorSource.zone),
+      );
+      expect(forwarded.single, isA<StateError>());
+    });
+
+    test('uses the client current when the error happens', () async {
+      PulseClient? current;
+      final forwarded = await runGuarded(
+        () {
+          // Like calling Pulse.run before Pulse.initialize.
+          scheduleMicrotask(() => current = client);
+          scheduleMicrotask(() => throw StateError('later'));
+        },
+        () => current,
+      );
+
+      expect(exceptions(), hasLength(1));
+      expect(forwarded, hasLength(1));
+    });
+
+    test('passes the error on when there is no client', () async {
+      final forwarded = await runGuarded(
+        () => scheduleMicrotask(() => throw StateError('lost?')),
+        () => null,
+      );
+
+      expect(transport.captured, isEmpty);
+      expect(forwarded.single, isA<StateError>());
+    });
+  });
+
+  group('FlutterErrorIntegration handler chaining', () {
+    late FlutterExceptionHandler? original;
+
+    setUp(() => original = FlutterError.onError);
+    tearDown(() => FlutterError.onError = original);
+
+    FlutterErrorDetails details() =>
+        FlutterErrorDetails(exception: StateError('x'));
+
+    test('uninstall leaves a handler installed after Pulse in place', () {
+      final integration = FlutterErrorIntegration(client)..install();
+      void later(FlutterErrorDetails _) {}
+      FlutterError.onError = later;
+
+      integration.uninstall();
+
+      expect(FlutterError.onError, later);
+    });
+
+    test('uninstall restores the previous handler when Pulse is on top', () {
+      void before(FlutterErrorDetails _) {}
+      FlutterError.onError = before;
+      FlutterErrorIntegration(client)
+        ..install()
+        ..uninstall();
+
+      expect(FlutterError.onError, before);
+    });
+
+    test('captures even when the previous handler throws', () async {
+      FlutterError.onError = (_) => throw StateError('previous failed');
+      final integration = FlutterErrorIntegration(client)..install();
+
+      expect(() => FlutterError.onError!(details()), throwsStateError);
+      integration.uninstall();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(exceptions(), hasLength(1));
+    });
   });
 }

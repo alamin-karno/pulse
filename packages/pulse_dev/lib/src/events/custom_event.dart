@@ -2,7 +2,7 @@ part of 'pulse_event.dart';
 
 /// A [PulseEvent] representing a custom analytics-style event.
 ///
-/// Custom events are captured via [Pulse.track] and carry an arbitrary
+/// Custom events are captured via `Pulse.track` and carry an arbitrary
 /// set of named properties. They are suitable for tracking business-level
 /// events such as user actions, feature usage, or conversion funnels.
 ///

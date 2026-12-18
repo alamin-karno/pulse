@@ -12,7 +12,7 @@ part of 'pulse_event.dart';
 /// [Error] nor [Exception] — any `throw` expression is captured as an
 /// [ExceptionEvent].
 ///
-/// Captured via [Pulse.captureException] or automatically when
+/// Captured via `Pulse.captureException` or automatically when
 /// [PulseConfig.captureUnhandledErrors] or [PulseConfig.captureFlutterErrors]
 /// is `true`.
 ///
@@ -55,7 +55,7 @@ final class ExceptionEvent extends PulseEvent {
 
   /// Whether this exception was explicitly caught by application code.
   ///
-  /// `true` if captured via [Pulse.captureException] (handled).
+  /// `true` if captured via `Pulse.captureException` (handled).
   /// `false` if captured via an unhandled error integration.
   final bool handled;
 

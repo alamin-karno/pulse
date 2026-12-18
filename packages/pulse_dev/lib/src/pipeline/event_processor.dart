@@ -12,7 +12,7 @@ import '../events/pulse_event.dart';
 /// - Return `null` to **drop** the event — no further processors run, and
 ///   the event is not sanitized or transported.
 /// - Do not throw — exceptions from processors are caught by the pipeline,
-///   logged, and the original pre-processor event continues.
+///   logged, and the event continues as it was before this processor.
 ///
 /// ## Example: tag all events with user metadata
 ///

@@ -1,3 +1,21 @@
+## Unreleased
+
+### Fixed
+- The request start time is kept in `RequestOptions.extra` instead of a map
+  keyed by the options object. Events are no longer lost when a later
+  interceptor passes on `options.copyWith(...)` (auth, retry), and entries no
+  longer pile up when a later interceptor resolves or rejects the request.
+- Bodies that aren't plain JSON (`FormData`, streams, `MultipartFile`) are
+  recorded as a placeholder such as `<FormData>`, and raw bytes as
+  `<N bytes>`. Before, the whole event was dropped because it couldn't be
+  encoded.
+- Request headers with several values are joined with `, ` instead of being
+  printed as a list.
+- Recording a request never affects it: failures while building the event
+  are swallowed.
+- Docs: the README says to add the interceptor first and how bodies are
+  recorded.
+
 ## 0.2.0
 
 ### Changed

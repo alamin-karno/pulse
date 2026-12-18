@@ -67,7 +67,7 @@ abstract interface class PulseTransport {
 
   /// Flushes any buffered events and releases resources.
   ///
-  /// Called during SDK shutdown via [Pulse.close]. Must be idempotent —
+  /// Called during SDK shutdown via `Pulse.close`. Must be idempotent —
   /// safe to call multiple times.
   Future<void> close();
 }
