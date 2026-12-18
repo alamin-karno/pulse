@@ -1,4 +1,5 @@
-## Unreleased
+## 0.3.0
+
 
 ### Added
 - `PulseHttpTransport`, a `PulseTransport` that POSTs each event as JSON to an
@@ -8,6 +9,9 @@
   status is a permanent failure. It never throws, and if its `client` is a
   `PulseHttpClient` it uses the plain client inside it, so its own requests
   are never captured.
+
+### Changed
+- Requires `pulse_dev` `^0.3.0`.
 
 ### Fixed
 - Docs: the README no longer says `captureBody` records bodies;

@@ -58,14 +58,14 @@ Add `pulse_dev_flutter` to your Flutter application's `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  pulse_dev_flutter: ^0.2.0
+  pulse_dev_flutter: ^0.3.0
 ```
 
 For pure Dart projects (CLI, server-side), use `pulse_dev` directly:
 
 ```yaml
 dependencies:
-  pulse_dev: ^0.2.0
+  pulse_dev: ^0.3.0
 ```
 
 ---
@@ -260,6 +260,15 @@ PulseConfig(
 )
 ```
 
+### Built-in transports and offline storage
+
+- `ConsoleTransport` (`pulse_dev`) prints a one-line summary of each event — handy
+  in development (`ConsoleTransport(output: debugPrint)` in Flutter).
+- `PulseHttpTransport` (`pulse_http`) POSTs each event as JSON to an endpoint you
+  choose, with retry decided by the response status.
+- `FilePulseStorage` (`pulse_dev`) keeps unsent events in a file so they survive an
+  app restart; pass it as `storage:` with a directory from `path_provider`.
+
 ### Custom transport
 
 Implement `PulseTransport` from `pulse_dev` to send events anywhere:
@@ -312,7 +321,7 @@ pulse_dev     (Pure Dart, event pipeline, interfaces)
 Every event flows through a mandatory pipeline:
 
 ```
-Capture → [Processors] → Sanitizer → Transport
+Capture → [Processors] → Sanitizer → Fingerprint → Queue → Transport
 ```
 
 See [docs/architecture.md](docs/architecture.md) for the full architecture document.

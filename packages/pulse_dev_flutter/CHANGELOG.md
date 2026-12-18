@@ -1,4 +1,5 @@
-## Unreleased
+## 0.3.0
+
 
 ### Added
 - `ConsoleTransport` is re-exported, and the Quick Start shows it.
@@ -9,6 +10,7 @@
   `fingerprint` that replaces the default grouping key.
 
 ### Changed
+- Requires `pulse_dev` `^0.3.0`.
 - The inspector's Errors tab groups by the event's `fingerprint`. Default
   grouping is the same as before, except that a fallback to the message now
   uses only its first line (up to 200 characters), and frames from

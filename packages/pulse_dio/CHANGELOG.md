@@ -1,4 +1,8 @@
-## Unreleased
+## 0.3.0
+
+
+### Changed
+- Requires `pulse_dev` `^0.3.0`.
 
 ### Fixed
 - The request start time is kept in `RequestOptions.extra` instead of a map

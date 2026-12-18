@@ -13,7 +13,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## Unreleased
+## 0.3.0
+
+Reading events back, persistent offline storage, ready-made transports, error
+fingerprints, and robustness fixes from the 1.0 readiness review. Released as
+`pulse_dev` 0.3.0, `pulse_dev_flutter` 0.3.0, `pulse_http` 0.3.0 and
+`pulse_dio` 0.3.0; the three dependent packages now require `pulse_dev`
+`^0.3.0`. No breaking API changes. See each package's own CHANGELOG for
+details.
+
+Behaviour to note when upgrading:
+- Errors caught by `Pulse.run` are now passed on to the surrounding zone after
+  being captured, so they are printed and reach other handlers, as they would
+  without Pulse. Before, Pulse swallowed them.
+- Error and exception events carry a `fingerprint` field in their JSON.
+- When the offline queue is full, breadcrumbs are dropped before other
+  events instead of strictly the oldest event.
+- `PulseNetworkConfig.redactQueryParameters` now matches keys
+  case-insensitively and uses `PulseSanitizationConfig.redactedValue`.
+- The inspector's error grouping falls back to the message's first line only.
 
 ### Added
 

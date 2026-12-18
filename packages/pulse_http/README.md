@@ -27,8 +27,8 @@ request and response metrics and forwards them to the Pulse event pipeline.
 
 ```yaml
 dependencies:
-  pulse_dev_flutter: ^0.2.0   # or pulse_dev for pure Dart
-  pulse_http: ^0.2.0
+  pulse_dev_flutter: ^0.3.0   # or pulse_dev for pure Dart
+  pulse_http: ^0.3.0
   http: ^1.2.0
 ```
 

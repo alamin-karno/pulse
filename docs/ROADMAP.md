@@ -11,7 +11,7 @@
 | 4     | Privacy & sanitization engine                                | Done                                      |
 | 5     | Network intelligence (`pulse_http`, `pulse_dio`)             | Done                                      |
 | 6     | Performance intelligence (transactions/spans)                | Done                                      |
-| 7     | Offline event queue                                          | Done; persistent storage (Unreleased)     |
+| 7     | Offline event queue                                          | Done; persistent storage in 0.3.0         |
 | 8     | Debug Inspector overlay                                      | Done                                      |
 
 ## Open items from the Phase 0–8 release (not cloud — fix these before/alongside a 1.0)
@@ -44,8 +44,8 @@ be pulled into GitHub issues.
 - **Done (0.2.0)**: `PulseEventObserver` is re-exported from
   `pulse_dev_flutter`, so `Pulse.addEventObserver` works without a direct
   `pulse_dev` import.
-- **Done (Unreleased)**: persistent (disk-backed) offline storage —
-  `FilePulseStorage` in `pulse_dev`; see *Next* below.
+- **Done (0.3.0)**: persistent (disk-backed) offline storage —
+  `FilePulseStorage` in `pulse_dev`.
 
 ## Shipped in 0.2.0
 
@@ -62,47 +62,49 @@ Released 2026-12-10 as `pulse_dev`, `pulse_dev_flutter`, `pulse_http` and `pulse
 - Privacy and quality fixes: network headers and bodies are sanitized, slow-frame
   breadcrumbs are throttled, and `PulseEventObserver` is re-exported.
 
-## Next — 0.3.0 (proposed, client-side only)
+## Shipped in 0.3.0
 
-Proposed order, not yet started. Each item is its own `feature/*` branch and PR
-into `dev`, and scope is confirmed with the maintainer before work begins. Nothing
-here touches cloud work (Phases 9+).
+Released as `pulse_dev`, `pulse_dev_flutter`, `pulse_http` and `pulse_dio` 0.3.0.
+No breaking API changes. Full details are in `CHANGELOG.md`.
 
-1. **Done (Unreleased)**: **Event deserialization** — prerequisite for item 2.
-   `PulseEvent.fromJson` reads a stored event back into its subtype, and
-   `PulseEvent.tryFromJson` returns `null` for corrupt or unknown records, so
-   storage can skip them instead of throwing. Every event type, `PulseContext`,
-   `PulseUser`, `PulseErrorDetails` and `PulseSpan` has a `fromJson`.
-2. **Done (Unreleased)**: **Persistent offline storage** — the last open item
-   from the 0.1 audit. `FilePulseStorage` in `pulse_dev` keeps queued events in a
-   JSON Lines file, with no new dependency: the app passes the directory (for
-   example from `path_provider`). It's opt-in, capped by `maxBytes`, keeps events
-   in memory only on the web, and events left from a previous run are sent when
-   Pulse starts.
-3. **Done (Unreleased)**: **Ready-made transports** — `ConsoleTransport` in
-   `pulse_dev` prints events for development, and `PulseHttpTransport` in
-   `pulse_http` POSTs each event as JSON to a user-supplied endpoint (headers,
-   timeout, custom body), with retry decided by the response status and left to
-   the queue. Vendor-neutral: no Pulse endpoint or API key. Follow-ups, not
-   started:
-   - **Batching** — `PulseTransport.send` takes one event, so sending several
-     per request needs an interface change (for example an optional
-     `sendBatch`).
-   - **Timed retry** — after a retryable failure the queue backs off, but
-     nothing retries when the backoff ends; the next attempt waits for a new
-     event or the next startup.
-4. **Done (Unreleased)**: **Event fingerprint on the event** — `ErrorEvent` and
-   `ExceptionEvent` carry a `fingerprint`, filled in by the pipeline after
-   sanitization from `PulseFingerprint.compute` (the logic the inspector used).
-   It can be set per event with `Pulse.captureException(fingerprint:)` /
-   `Pulse.captureError(fingerprint:)` or from a processor, and the inspector
-   groups by it. Not done: normalizing variable parts of messages (ids,
-   numbers) in the message fallback — left to a backend or a processor.
-5. **1.0 readiness review** — **Review done; robustness and doc fixes done
-   (Unreleased); API decisions open.** Findings and
-   the decisions needed are in [`1.0-readiness.md`](1.0-readiness.md). Proposed
-   path: non-breaking robustness and doc fixes in 0.3.0, the breaking API cleanup
-   in 0.4.0 as the release candidate, then 1.0.0 with no API changes.
+- **Event deserialization**: `PulseEvent.fromJson` / `tryFromJson`, and `fromJson`
+  on every event type, `PulseContext`, `PulseUser`, `PulseErrorDetails` and
+  `PulseSpan`.
+- **Persistent offline storage**: `FilePulseStorage` keeps queued events in a JSON
+  Lines file in a directory the app supplies (no new dependency), capped by
+  `maxBytes`, memory-only on the web; events left from a previous run are sent at
+  startup.
+- **Ready-made transports**: `ConsoleTransport` (`pulse_dev`) prints events for
+  development; `PulseHttpTransport` (`pulse_http`) POSTs each event as JSON to a
+  user-supplied endpoint, with retry decided by the response status. Vendor-neutral.
+- **Event fingerprint**: `ErrorEvent` / `ExceptionEvent` carry a `fingerprint`,
+  filled in after sanitization by `PulseFingerprint.compute`, overridable per event;
+  the inspector groups by it.
+- **1.0 readiness review** ([`1.0-readiness.md`](1.0-readiness.md)) and its
+  non-breaking robustness and doc fixes (section A except A3, section D). The
+  queue now also retries by itself when a backoff ends.
+
+## Next — 0.4.0 (proposed, release candidate for 1.0)
+
+Client-side only. Scope is confirmed with the maintainer before work begins.
+
+1. **Settle the decisions** D1–D7 in [`1.0-readiness.md`](1.0-readiness.md):
+   `PulseConfig.dsn`, unused config fields, how uncaught errors are caught
+   (`PlatformDispatcher.onError` and `Pulse.run`), the policy for new event types,
+   extension interfaces, `Pulse.network`, and sampling / queue eviction.
+2. **A3**: make `captureUnhandledErrors` work, per the decision above.
+3. **Breaking API cleanup** (sections B and C): stop exporting pipeline internals
+   and test doubles, export the active span type, enums for span status and
+   network error category, one error-category vocabulary across adapters, class
+   modifiers, constructor defaults.
+4. **Batching** — `PulseTransport.send` takes one event; sending several per
+   request needs an interface change (for example an optional `sendBatch`), which
+   belongs with decision D5.
+5. Section E items as time allows (none are breaking).
+
+Then **1.0.0**: 0.4.0 after a trial period, with no API changes.
+Not planned: normalizing variable parts of messages (ids, numbers) in the
+fingerprint's message fallback — left to a backend or a processor.
 
 ## Phases 9+ — deferred (cloud, dashboard, ecosystem)
 

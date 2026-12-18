@@ -1,4 +1,4 @@
-## Unreleased
+## 0.3.0
 
 ### Added
 - `PulseEvent.fromJson` reads a serialized event back into its subtype (by
