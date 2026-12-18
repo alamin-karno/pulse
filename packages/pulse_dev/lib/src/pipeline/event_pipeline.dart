@@ -3,6 +3,7 @@ import 'dart:math';
 
 import '../config/pulse_config.dart';
 import '../events/pulse_event.dart';
+import '../events/pulse_fingerprint.dart';
 import '../logging/pulse_event_observer.dart';
 import '../logging/pulse_logger.dart';
 import '../queue/event_queue.dart';
@@ -15,21 +16,25 @@ import 'event_processor.dart';
 
 /// Orchestrates the end-to-end flow of an event through the SDK.
 ///
-/// Every [PulseEvent] flows through three mandatory stages:
+/// Every [PulseEvent] flows through these stages:
 ///
 /// ```
-/// Capture → [Processors] → Sanitizer → Transport
+/// Capture → [Processors] → Sanitizer → Fingerprint → Transport
 /// ```
 ///
 /// 1. **Processors** — Applied in order. Any processor may drop the event by
 ///    returning `null`. A processor that throws is logged and skipped; the
-///    pre-processor event continues.
+///    event continues as it was before that processor, keeping the changes
+///    of the processors that ran earlier.
 /// 2. **Sanitizer** — Mandatory privacy gate. If the sanitizer throws, the
 ///    event is **dropped** and not transported to prevent sending unsanitized
 ///    data.
-/// 3. **Queue** — The sanitized event is added to the offline [EventQueue],
+/// 3. **Fingerprint** — Errors and exceptions without a fingerprint get the
+///    default from [PulseFingerprint.compute], worked out from the sanitized
+///    event.
+/// 4. **Queue** — The sanitized event is added to the offline [EventQueue],
 ///    which persists it to storage.
-/// 4. **Transport** — The queue flushes to [PulseTransport], managing
+/// 5. **Transport** — The queue flushes to [PulseTransport], managing
 ///    retries and backoff.
 ///
 /// ## Error isolation
@@ -82,6 +87,9 @@ final class EventPipeline {
       clock: const SystemClock(),
       maxQueueSize: config.maxQueueSize,
     );
+    // Send anything a persistent storage kept from a previous run, without
+    // waiting for the next captured event.
+    queue.flushStored();
 
     return EventPipeline(
       processors: config.processors,
@@ -128,12 +136,12 @@ final class EventPipeline {
         _logger.log(
           PulseLogLevel.warning,
           'Processor ${processor.runtimeType} threw — '
-          'continuing with pre-processor event.',
+          'continuing with the event as it was before this processor.',
           error: error,
           stackTrace: stackTrace,
         );
-        // Continue with the event as it was before this processor ran.
-        current = event;
+        // `current` still holds the event from before this processor ran, so
+        // the work of earlier processors (redaction, for example) is kept.
       }
     }
 
@@ -151,6 +159,11 @@ final class EventPipeline {
       );
       return; // Privacy-safe: drop rather than send unsanitized.
     }
+
+    // ── Stage 2.25: Fingerprint ────────────────────────────────────────────
+    // Computed from the sanitized event, so a field the sanitizer redacted
+    // cannot reach the fingerprint. A fingerprint set earlier is kept.
+    sanitized = _withFingerprint(sanitized);
 
     // ── Stage 2.5: Payload Size Check ──────────────────────────────────────
     try {
@@ -191,9 +204,29 @@ final class EventPipeline {
     await _queue.enqueue(sanitized);
   }
 
+  PulseEvent _withFingerprint(PulseEvent event) {
+    try {
+      return switch (event) {
+        ErrorEvent(fingerprint: null) =>
+          event.copyWithFingerprint(PulseFingerprint.compute(event)),
+        ExceptionEvent(fingerprint: null) =>
+          event.copyWithFingerprint(PulseFingerprint.compute(event)),
+        _ => event,
+      };
+    } catch (error, stackTrace) {
+      _logger.log(
+        PulseLogLevel.warning,
+        'Could not compute a fingerprint — sending the event without one.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return event;
+    }
+  }
+
   /// Closes the pipeline by flushing the transport.
   ///
-  /// Call this during SDK shutdown via [Pulse.close].
+  /// Call this during SDK shutdown via `Pulse.close`.
   Future<void> close() async {
     await _queue.close();
   }

@@ -9,7 +9,7 @@ import 'pulse_transaction_impl.dart';
 abstract interface class ActivePulseSpan {
   /// Finishes the span, marking its end time and duration.
   ///
-  /// Optionally accepts an [error] or status string.
+  /// [status] defaults to `'ok'`.
   void finish({String? status});
 }
 
@@ -29,13 +29,14 @@ abstract interface class PulseTransaction {
   /// Finishes the transaction, capturing its duration and all completed spans,
   /// and sends it to the event pipeline.
   ///
-  /// [status] defaults to 'ok'. If an [error] is provided, the status
-  /// may be automatically updated.
+  /// [status] defaults to `'ok'`, or to `'error'` when [error] is given and
+  /// [status] is not.
   void finish({String? status, Object? error});
 
-  /// Creates a real, reporting [PulseTransaction] backed by [RealPulseTransaction].
+  /// Creates a real, reporting [PulseTransaction] that sends a
+  /// [TransactionEvent] through [pipeline] when finished.
   ///
-  /// Prefer [Pulse.startTransaction] for typical usage; this factory is the
+  /// Prefer `Pulse.startTransaction` for typical usage; this factory is the
   /// lower-level constructor used internally and by `pulse_dev_flutter`.
   factory PulseTransaction.create({
     required String name,

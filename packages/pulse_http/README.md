@@ -15,10 +15,11 @@ request and response metrics and forwards them to the Pulse event pipeline.
 
 - ✅ Drop-in replacement for any `http.Client`
 - ✅ Captures HTTP method, URL, status code, duration, and sizes
-- ✅ Integrates with `PulseNetworkConfig` — honour URL redaction, header/body capture settings
+- ✅ Integrates with `PulseNetworkConfig` — honours URL redaction and header capture settings (bodies are never recorded)
 - ✅ Safe failure mode — capture errors never affect your HTTP requests
 - ✅ Properly delegates `close()` to the underlying client
 - ✅ Zero overhead when Pulse is disabled
+- ✅ `PulseHttpTransport` — send Pulse events as JSON to any endpoint you choose
 
 ---
 
@@ -26,8 +27,8 @@ request and response metrics and forwards them to the Pulse event pipeline.
 
 ```yaml
 dependencies:
-  pulse_dev_flutter: ^0.2.0   # or pulse_dev for pure Dart
-  pulse_http: ^0.2.0
+  pulse_dev_flutter: ^0.3.0   # or pulse_dev for pure Dart
+  pulse_http: ^0.3.0
   http: ^1.2.0
 ```
 
@@ -93,7 +94,6 @@ PulseConfig(
   network: PulseNetworkConfig(
     enabled: true,
     captureHeaders: false,           // never capture request/response headers
-    captureBody: false,              // never capture request/response body
     sampleRate: 1.0,                 // capture 100% of requests
     redactQueryParameters: const {   // redact these query param values
       'token',
@@ -105,12 +105,12 @@ PulseConfig(
 ```
 
 > [!IMPORTANT]
-> Headers and bodies are **never captured** unless `captureHeaders` and
-> `captureBody` are explicitly set to `true`. Even then, the Pulse sanitizer
-> redacts sensitive headers (`Authorization`, `Cookie`, `Set-Cookie`,
-> `X-Api-Key`, and any header whose name looks like a token or secret) and
-> sensitive fields in map, JSON and form-encoded bodies before the event
-> reaches the transport or the Debug Inspector.
+> Headers are **never captured** unless `captureHeaders` is set to `true`.
+> Even then, the Pulse sanitizer redacts sensitive headers (`Authorization`,
+> `Cookie`, `Set-Cookie`, `X-Api-Key`, and any header whose name looks like a
+> token or secret) before the event reaches the transport or the Debug
+> Inspector. `PulseHttpClient` never records request or response bodies, so
+> `captureBody` has no effect here (it applies to `pulse_dio`).
 
 ---
 
@@ -127,10 +127,46 @@ PulseConfig(
 | Response size | ✅ | — |
 | Request headers | ❌ | Enable via `captureHeaders: true` |
 | Response headers | ❌ | Enable via `captureHeaders: true` |
-| Request body | ❌ | Enable via `captureBody: true` |
-| Response body | ❌ | Enable via `captureBody: true` |
+| Request body | ❌ | Not recorded by `PulseHttpClient` |
+| Response body | ❌ | Not recorded by `PulseHttpClient` |
 | Authorization / Cookie headers | ❌ | Redacted (`[REDACTED]`) when headers are captured |
-| Sensitive body fields | ❌ | Redacted (`[REDACTED]`) when bodies are captured |
+
+---
+
+## Sending events with `PulseHttpTransport`
+
+`PulseHttpTransport` is a `PulseTransport` that POSTs each event as JSON to
+an endpoint you run (your own ingestion service, a log collector, anything that
+accepts JSON). Pulse has no backend of its own.
+
+```dart
+await Pulse.initialize(
+  PulseConfig(
+    dsn: '...',
+    transport: PulseHttpTransport(
+      endpoint: Uri.parse('https://logs.example.com/pulse'),
+      headers: {'Authorization': 'Bearer $token'},
+    ),
+    // Keep events waiting for a retry across restarts (optional).
+    storage: FilePulseStorage(directory: '${dir.path}/pulse'),
+  ),
+);
+```
+
+The response tells the queue what to do with the event:
+
+| Response | Queue |
+|----------|-------|
+| 2xx | Removes the event |
+| 408, 429, 5xx, timeout, network error | Keeps it and retries with backoff |
+| Any other status | Drops it |
+
+- `timeout` limits each request (default 10 seconds).
+- `encode` changes the body if your endpoint expects a different shape, for
+  example `encode: (e) => {'events': [e.toJson()]}`.
+- `client` lets you supply the `http.Client`. If it's a `PulseHttpClient`, the
+  transport uses the plain client inside it, so its own requests are never
+  captured as network events.
 
 ---
 

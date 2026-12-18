@@ -1,3 +1,71 @@
+## 0.3.0
+
+### Added
+- `PulseEvent.fromJson` reads a serialized event back into its subtype (by
+  the `type` field), and `PulseEvent.tryFromJson` does the same but returns
+  `null` for invalid input instead of throwing. Every event type, plus
+  `PulseContext`, `PulseUser`, `PulseErrorDetails` and `PulseSpan`, has its
+  own `fromJson`. A round trip keeps every field, except that durations keep
+  whole milliseconds and stack traces come back as `StackTrace.fromString`.
+  Invalid input throws a `FormatException` naming the field; an unknown
+  breadcrumb level or error source (from a newer SDK) reads as `info` /
+  `null`. This is groundwork for persistent offline storage.
+- `FilePulseStorage`, a `PulseStorage` that keeps queued events in a JSON Lines
+  file so they survive an app restart or crash. It adds no dependency: the app
+  passes the `directory`. It is capped by `maxBytes` (default 1 MiB, oldest
+  dropped first), skips lines it can't read back, never throws (it falls back
+  to memory if the disk fails), and keeps events in memory only on the web
+  (`FilePulseStorage.isSupported` is `false` there).
+- `EventQueue.flushStored()` starts sending events already in storage.
+- `ConsoleTransport`, a `PulseTransport` that prints a one-line summary of each
+  event (and optionally the full JSON) for development. `output` redirects the
+  lines (for example to `debugPrint`); it never throws and always reports
+  success.
+- `ErrorEvent.fingerprint` and `ExceptionEvent.fingerprint`: a key that groups
+  events caused by the same problem, so a transport or backend can group the
+  way the inspector does. It is serialized as `fingerprint` and left out when
+  `null`. `copyWithFingerprint` changes it from an `EventProcessor`.
+- `PulseFingerprint.compute` gives the default key, `type|where`, where
+  `where` is the first stack frame from app code (without the column), the
+  culprit widget's location, or the message's first line (up to 200
+  characters). Frames from Dart, Flutter and Pulse packages are skipped and
+  absolute `file:` paths are shortened. `PulseFingerprint.topAppFrame` returns
+  just that frame.
+
+### Changed
+- `EventPipeline.fromConfig` now calls `EventQueue.flushStored()`, so events a
+  persistent storage kept from a previous run are sent when Pulse starts instead
+  of waiting for the next captured event. With the default in-memory storage
+  nothing changes.
+- `EventPipeline` fills in the default fingerprint of an error or exception
+  that has none. It runs after the sanitizer, so the key is built from the
+  sanitized event, and a fingerprint set earlier is kept.
+- `DefaultSanitizer` runs `stringRedactionPatterns` over a fingerprint that
+  was set before the pipeline.
+
+### Fixed
+- A processor that throws no longer undoes the processors before it: the
+  event continues as it was just before the failing processor, so earlier
+  redaction is kept.
+- `EventQueue`: an event stored while a flush is running is sent when that
+  flush ends, instead of waiting for the next event; after a retryable
+  failure the queue retries by itself when the backoff ends; `close()` waits
+  for a running flush, so no event is sent twice, and a transport that throws
+  on `close()` no longer reaches the caller; when the queue is full,
+  standalone breadcrumbs are dropped before other events.
+- `PulseNetworkObserver.capture` never throws, so a failure while recording a
+  request can't affect the app's request.
+- `PulseNetworkConfig.redactQueryParameters` matches keys case-insensitively
+  (`{'apiKey'}` now redacts `apikey` and `APIKEY`), and uses
+  `PulseSanitizationConfig.redactedValue` instead of a fixed `[REDACTED]`.
+- `DefaultSanitizer` runs `stringRedactionPatterns` over transaction and span
+  names, which it skipped before.
+- Docs: doc links to the Flutter `Pulse` class (23 dartdoc warnings) are now
+  code spans; `PulseConfig.dsn` and `debug` say they are not read; the
+  `DefaultSanitizer` docs show wrapping instead of subclassing a `final`
+  class; `stringRedactionPatterns` lists what it covers; other references to
+  things that don't exist were removed.
+
 ## 0.2.0
 
 ### Added

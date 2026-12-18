@@ -1,3 +1,41 @@
+## 0.3.0
+
+
+### Added
+- `ConsoleTransport` is re-exported, and the Quick Start shows it.
+- `FilePulseStorage` and `InMemoryPulseStorage` are re-exported, so apps can
+  keep unsent events on disk without a direct `pulse_dev` import. The README
+  shows how to use it with `path_provider`.
+- `Pulse.captureException` and `Pulse.captureError` take an optional
+  `fingerprint` that replaces the default grouping key.
+
+### Changed
+- Requires `pulse_dev` `^0.3.0`.
+- The inspector's Errors tab groups by the event's `fingerprint`. Default
+  grouping is the same as before, except that a fallback to the message now
+  uses only its first line (up to 200 characters), and frames from
+  `pulse_http` and `pulse_dio` are skipped like other Pulse frames.
+
+### Fixed
+- `Pulse.initialize` never throws. Each integration is installed on its own;
+  one that fails (for example the performance integration when
+  `WidgetsFlutterBinding.ensureInitialized()` wasn't called first) is logged
+  and skipped. Before, it threw after `FlutterError.onError` was already
+  hooked, and a retry reported every Flutter error twice.
+- `Pulse.run` sends each error to the client that is current when it happens
+  (it used to keep the client from when `run` was called, so errors were lost
+  if `run` came before `initialize`), and passes the error on to the
+  surrounding zone instead of swallowing it.
+- `Pulse.close()` restores the previous `FlutterError.onError` only if Pulse's
+  handler is still installed, so it no longer removes a handler set after
+  Pulse. The error is captured even when the previous handler throws.
+- `Pulse.close()` always resets the SDK, even if closing the transport fails.
+- `Pulse.startTransaction` falls back to a no-op transaction instead of
+  throwing.
+- The inspector no longer forces left-to-right text on the whole app.
+- Docs: `Pulse.initialize` must come after `ensureInitialized()`, not before;
+  the README's "Safe Failure Guarantee" now matches the behaviour.
+
 ## 0.2.0
 
 Requires `pulse_dev` `^0.2.0`.

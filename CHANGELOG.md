@@ -13,6 +13,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## 0.3.0
+
+Reading events back, persistent offline storage, ready-made transports, error
+fingerprints, and robustness fixes from the 1.0 readiness review. Released as
+`pulse_dev` 0.3.0, `pulse_dev_flutter` 0.3.0, `pulse_http` 0.3.0 and
+`pulse_dio` 0.3.0; the three dependent packages now require `pulse_dev`
+`^0.3.0`. No breaking API changes. See each package's own CHANGELOG for
+details.
+
+Behaviour to note when upgrading:
+- Errors caught by `Pulse.run` are now passed on to the surrounding zone after
+  being captured, so they are printed and reach other handlers, as they would
+  without Pulse. Before, Pulse swallowed them.
+- Error and exception events carry a `fingerprint` field in their JSON.
+- When the offline queue is full, breadcrumbs are dropped before other
+  events instead of strictly the oldest event.
+- `PulseNetworkConfig.redactQueryParameters` now matches keys
+  case-insensitively and uses `PulseSanitizationConfig.redactedValue`.
+- The inspector's error grouping falls back to the message's first line only.
+
+### Added
+
+- **pulse_dev**: `PulseEvent.fromJson` / `tryFromJson`, plus `fromJson` on every
+  event type, `PulseContext`, `PulseUser`, `PulseErrorDetails` and `PulseSpan`,
+  so serialized events can be read back (groundwork for persistent offline
+  storage).
+- **pulse_dev**: `FilePulseStorage` keeps unsent events in a file so they survive
+  an app restart or crash, and events left from the last run are sent when Pulse
+  starts. It's opt-in and adds no dependency; the app supplies the directory.
+  **pulse_dev_flutter**: re-exports `FilePulseStorage` and `InMemoryPulseStorage`.
+- Ready-made transports. **pulse_dev**: `ConsoleTransport` prints each event for
+  development. **pulse_http**: `PulseHttpTransport` POSTs each event as JSON to an
+  endpoint you choose, with retry decided by the response status.
+  **pulse_dev_flutter**: re-exports `ConsoleTransport`.
+- Error grouping travels with the event. **pulse_dev**: `ErrorEvent` and
+  `ExceptionEvent` have a `fingerprint`, which the pipeline fills in after
+  sanitization, and `PulseFingerprint` computes the default (type plus the
+  first stack frame from app code). **pulse_dev_flutter**:
+  `Pulse.captureException` and `Pulse.captureError` take a `fingerprint` to
+  group differently, and the inspector groups by the event's fingerprint.
+
+### Fixed
+
+Robustness fixes from the 1.0 readiness review (`docs/1.0-readiness.md`,
+section A).
+
+- **pulse_dev_flutter**: `Pulse.initialize` no longer throws into the app (an
+  integration that can't be installed is logged and skipped); `Pulse.run`
+  uses the current client and passes errors on to the surrounding zone
+  instead of swallowing them; `Pulse.close()` no longer removes a
+  `FlutterError.onError` handler installed after Pulse; the inspector keeps
+  right-to-left apps right-to-left.
+- **pulse_dev**: a throwing processor no longer undoes earlier processors;
+  the queue sends events stored during a flush, retries by itself when a
+  backoff ends, never sends an event twice on close, and drops breadcrumbs
+  before errors when full; network capture never throws; transaction and span
+  names are sanitized; query-parameter redaction matches keys
+  case-insensitively.
+- **pulse_dio**: start times survive interceptors that copy the request
+  options, and bodies that aren't JSON (such as `FormData`) are recorded as a
+  placeholder instead of getting the event dropped.
+- Docs: 23 dartdoc warnings fixed, and docs and READMEs that described
+  behaviour the code doesn't have were corrected.
+
 ## 0.2.0
 
 Navigation, lifecycle, scope, logging and richer Flutter error detail, plus

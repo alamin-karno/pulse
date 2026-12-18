@@ -25,8 +25,8 @@ forwards them to the Pulse event pipeline — without touching your existing Dio
 
 ```yaml
 dependencies:
-  pulse_dev_flutter: ^0.2.0   # or pulse_dev for pure Dart
-  pulse_dio: ^0.2.0
+  pulse_dev_flutter: ^0.3.0   # or pulse_dev for pure Dart
+  pulse_dio: ^0.3.0
   dio: ^5.4.0
 ```
 
@@ -100,6 +100,17 @@ PulseConfig(
 > `X-Api-Key`, and any header whose name looks like a token or secret) and
 > sensitive fields in map, JSON and form-encoded bodies before the event
 > reaches the transport or the Debug Inspector.
+>
+> Only plain JSON bodies (strings, numbers, booleans, lists and string-keyed
+> maps) are recorded as they are. `FormData`, streams and other objects are
+> recorded as a placeholder such as `<FormData>`, and raw bytes as
+> `<N bytes>`.
+
+> [!TIP]
+> Add `PulseDioInterceptor` **before** interceptors that retry, refresh
+> tokens or answer from a cache, so the reported duration covers the whole
+> request. The start time is kept in `RequestOptions.extra`, so it survives
+> `options.copyWith(...)` in later interceptors.
 
 ---
 

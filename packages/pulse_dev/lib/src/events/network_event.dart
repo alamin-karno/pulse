@@ -87,6 +87,39 @@ final class NetworkEvent extends PulseEvent {
     this.responseBody,
   }) : super(type: PulseEventType.network);
 
+  /// Reads a [NetworkEvent] from the map produced by [toJson].
+  ///
+  /// Bodies come back as the decoded JSON value they were written as.
+  ///
+  /// Throws a [FormatException] if a required field is missing or has the
+  /// wrong type. See [PulseEvent.fromJson].
+  factory NetworkEvent.fromJson(Map<String, dynamic> json) {
+    final b = _BaseFields.read(json, 'NetworkEvent', PulseEventType.network);
+    final r = b.reader;
+    return NetworkEvent(
+      id: b.id,
+      timestamp: b.timestamp,
+      sdkVersion: b.sdkVersion,
+      appVersion: b.appVersion,
+      environment: b.environment,
+      platform: b.platform,
+      context: b.context,
+      schemaVersion: b.schemaVersion,
+      method: r.string('method'),
+      url: r.string('url'),
+      duration: r.milliseconds('duration_ms'),
+      success: r.boolean('success'),
+      statusCode: r.optInt('status_code'),
+      requestSize: r.optInt('request_size'),
+      responseSize: r.optInt('response_size'),
+      errorCategory: r.optString('error_category'),
+      requestHeaders: r.optStringMap('request_headers'),
+      responseHeaders: r.optStringMap('response_headers'),
+      requestBody: r.json['request_body'],
+      responseBody: r.json['response_body'],
+    );
+  }
+
   @override
   NetworkEvent copyWithContext(PulseContext context) => NetworkEvent(
         id: id,

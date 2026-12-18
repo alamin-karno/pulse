@@ -117,31 +117,58 @@ final class PulseClient {
     // facade uses, so its pipeline observers and breadcrumbs apply.
     final client = PulseClient(config: config, context: context);
 
+    // Each integration is installed on its own, so one that fails (for
+    // example one that needs the Flutter binding before it exists) is logged
+    // and skipped without taking the others down or throwing into the app.
     if (config.captureFlutterErrors) {
-      client._flutterErrorIntegration = FlutterErrorIntegration(
-        client,
-        silentErrors: config.silentFlutterErrors,
-        logger: config.logger,
-      )..install();
+      client._flutterErrorIntegration = client._install(
+        'Flutter error',
+        () => FlutterErrorIntegration(
+          client,
+          silentErrors: config.silentFlutterErrors,
+          logger: config.logger,
+        )..install(),
+      );
     }
 
     if (config.performance.enabled) {
-      client._flutterPerformanceIntegration =
-          FlutterPerformanceIntegration(config, client)..install();
+      client._flutterPerformanceIntegration = client._install(
+        'performance',
+        () => FlutterPerformanceIntegration(config, client)..install(),
+      );
     }
 
     if (config.captureAppLifecycle) {
-      client._appLifecycleIntegration = AppLifecycleIntegration(
-        client,
-        logger: config.logger,
-      )..install();
+      client._appLifecycleIntegration = client._install(
+        'app lifecycle',
+        () => AppLifecycleIntegration(client, logger: config.logger)..install(),
+      );
     }
 
     if (config.captureDebugPrint) {
-      client._debugPrintIntegration = DebugPrintIntegration(client)..install();
+      client._debugPrintIntegration = client._install(
+        'debugPrint',
+        () => DebugPrintIntegration(client)..install(),
+      );
     }
 
     return client;
+  }
+
+  /// Runs [install] and returns its integration, or `null` (logged) if it
+  /// threw.
+  T? _install<T>(String name, T Function() install) {
+    try {
+      return install();
+    } catch (error, stackTrace) {
+      _config.logger.log(
+        PulseLogLevel.error,
+        'Could not install the $name integration; it is disabled.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
   }
 
   /// The resolved platform string for this client.
@@ -157,11 +184,15 @@ final class PulseClient {
   ///
   /// Set [handled] to `false` when calling from an error integration to
   /// indicate the exception was not explicitly caught by application code.
+  ///
+  /// [fingerprint] replaces the default grouping key; see
+  /// [ExceptionEvent.fingerprint].
   void captureException(
     Object exception, {
     StackTrace? stackTrace,
     bool handled = true,
     PulseErrorDetails? details,
+    String? fingerprint,
   }) {
     if (!_config.enabled) return;
 
@@ -180,6 +211,7 @@ final class PulseClient {
         breadcrumbs: _breadcrumbBuffer.breadcrumbs,
         handled: handled,
         details: details,
+        fingerprint: fingerprint,
       );
 
       _pipeline.process(event);
@@ -194,10 +226,14 @@ final class PulseClient {
   }
 
   /// Captures a Dart [Error] and sends it through the event pipeline.
+  ///
+  /// [fingerprint] replaces the default grouping key; see
+  /// [ErrorEvent.fingerprint].
   void captureError(
     Object error, {
     StackTrace? stackTrace,
     PulseErrorDetails? details,
+    String? fingerprint,
   }) {
     if (!_config.enabled) return;
 
@@ -215,6 +251,7 @@ final class PulseClient {
         stackTrace: stackTrace,
         breadcrumbs: _breadcrumbBuffer.breadcrumbs,
         details: details,
+        fingerprint: fingerprint,
       );
 
       _pipeline.process(event);
@@ -359,16 +396,41 @@ final class PulseClient {
   /// Uninstalls the Flutter error, lifecycle, frame-timings and `debugPrint`
   /// hooks without flushing.
   void uninstallIntegrations() {
-    _flutterErrorIntegration?.uninstall();
-    _appLifecycleIntegration?.uninstall();
-    _flutterPerformanceIntegration?.uninstall();
-    _debugPrintIntegration?.uninstall();
+    for (final (name, uninstall) in [
+      ('Flutter error', _flutterErrorIntegration?.uninstall),
+      ('app lifecycle', _appLifecycleIntegration?.uninstall),
+      ('performance', _flutterPerformanceIntegration?.uninstall),
+      ('debugPrint', _debugPrintIntegration?.uninstall),
+    ]) {
+      if (uninstall == null) continue;
+      try {
+        uninstall();
+      } catch (error, stackTrace) {
+        _config.logger.log(
+          PulseLogLevel.error,
+          'Could not uninstall the $name integration.',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
   }
 
   /// Closes the client, flushing the pipeline and uninstalling integrations.
+  ///
+  /// Never throws.
   Future<void> close() async {
     uninstallIntegrations();
-    await _pipeline.close();
+    try {
+      await _pipeline.close();
+    } catch (error, stackTrace) {
+      _config.logger.log(
+        PulseLogLevel.error,
+        'Error while closing the pipeline.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
     _breadcrumbBuffer.clear();
   }
 
@@ -377,6 +439,20 @@ final class PulseClient {
   /// If performance monitoring is disabled or the transaction is dropped
   /// due to sampling, a lightweight No-Op transaction is returned.
   PulseTransaction startTransaction(String name) {
+    try {
+      return _startTransaction(name);
+    } catch (error, stackTrace) {
+      _config.logger.log(
+        PulseLogLevel.error,
+        'Could not start transaction "$name"; using a no-op transaction.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return PulseTransaction.noOp(name);
+    }
+  }
+
+  PulseTransaction _startTransaction(String name) {
     if (!_config.performance.enabled) {
       return PulseTransaction.noOp(name);
     }

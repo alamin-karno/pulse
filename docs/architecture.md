@@ -23,7 +23,7 @@ Every event — error, exception, breadcrumb, custom, network, transaction — f
 the same mandatory pipeline before it can leave the process:
 
 ```
-Capture ──> EventProcessor(s) ──> SanitizingProcessor ──> PulseTransport
+Capture ──> EventProcessor(s) ──> SanitizingProcessor ──> Fingerprint ──> PulseTransport
 ```
 
 - **Capture**: an integration point (`FlutterError.onError`, `runZonedGuarded`,
@@ -35,6 +35,14 @@ Capture ──> EventProcessor(s) ──> SanitizingProcessor ──> PulseTrans
   sensitive keys (`password`, `token`, `authorization`, `api_key`, etc.) from event
   payloads, headers, and breadcrumb data. This stage cannot be disabled or bypassed —
   see [Privacy](#privacy) below.
+- **Fingerprint**: an `ErrorEvent` or `ExceptionEvent` without a `fingerprint`
+  gets the default from `PulseFingerprint.compute` — the type plus the first stack
+  frame from app code, else the culprit widget's location, else the message's first
+  line. It runs after the sanitizer so the key is built only from sanitized fields.
+  A fingerprint set earlier (`Pulse.captureException(fingerprint:)` or a processor's
+  `copyWithFingerprint`) is kept, and `DefaultSanitizer` runs its string patterns
+  over it. The inspector's Errors tab groups by this field, and any transport or
+  backend can do the same.
 - **PulseTransport**: the only place bytes leave the SDK. `PulseConfig.transport`
   defaults to a no-op/local implementation; real transport is entirely the
   developer's choice (self-hosted, third-party, or Pulse Cloud once it exists).
@@ -63,10 +71,33 @@ Navigation (`navigation`) and app lifecycle (`app.lifecycle`, controlled by
 ## Offline queueing
 
 `EventQueue` sits between the pipeline and the transport so that transport failures
-(offline, backend down) don't drop events. The current implementation
-(`InMemoryPulseStorage`) is **in-memory only** — it survives transient network failures
-within a process lifetime but does **not** survive an app restart/kill. Persistent
-(disk-backed) storage is an open item; see ROADMAP.md.
+(offline, backend down) don't drop events. Events are queued after the sanitizer, so
+only redacted data is ever stored. Two `PulseStorage` implementations ship in
+`pulse_dev`:
+
+- `InMemoryPulseStorage` (the default) survives transient network failures within a
+  process lifetime, but not an app restart or kill.
+- `FilePulseStorage` keeps events in a JSON Lines file in a directory the app
+  supplies, so they survive restarts and crashes. Events are read back with
+  `PulseEvent.tryFromJson`; unreadable lines are skipped. The file is capped by
+  `maxBytes` (oldest dropped first). File access sits behind a conditional import
+  (`storage/file_backend.dart`), so `dart:io` is never reached on the web, where it
+  keeps events in memory only.
+
+`EventPipeline.fromConfig` calls `EventQueue.flushStored()` on startup, so events
+left from a previous run are sent without waiting for a new event.
+
+Delivery rules:
+
+- One flush runs at a time. A flush asked for while one runs is queued behind
+  it, so events stored mid-flush are not left waiting for the next capture.
+- A `retryableFailure` stops the flush and starts an exponential backoff (1 s,
+  doubling, capped at 60 s); a timer retries when it ends. `permanentFailure`
+  drops the event.
+- Over `PulseConfig.maxQueueSize`, standalone breadcrumbs are dropped before
+  other events, oldest first.
+- `close()` waits for a running flush, makes one last attempt (unless backing
+  off), then closes the transport.
 
 ## Privacy
 

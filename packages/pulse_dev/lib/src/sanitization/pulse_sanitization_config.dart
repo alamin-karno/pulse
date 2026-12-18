@@ -17,7 +17,16 @@ final class PulseSanitizationConfig {
   /// The placeholder substituted for redacted values.
   final String redactedValue;
 
-  /// Patterns to redact out of strings globally in the payload.
+  /// Patterns whose matches are replaced with [redactedValue].
+  ///
+  /// `DefaultSanitizer` applies them to string values in structured payloads
+  /// (custom event properties, breadcrumb data, tags, user data, network
+  /// bodies), breadcrumb messages, error details text, a caller-set error
+  /// fingerprint, and transaction and span names.
+  ///
+  /// They are **not** applied to error messages, stack traces, URLs (use
+  /// `PulseNetworkConfig.redactQueryParameters`), custom event names, or
+  /// `PulseContext.extra`.
   final List<RegExp> stringRedactionPatterns;
 
   /// Custom callbacks evaluated for every key-value pair in a structured payload.

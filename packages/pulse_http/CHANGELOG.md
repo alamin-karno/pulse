@@ -1,3 +1,24 @@
+## 0.3.0
+
+
+### Added
+- `PulseHttpTransport`, a `PulseTransport` that POSTs each event as JSON to an
+  endpoint you choose, with optional `headers`, a per-request `timeout`
+  (default 10 seconds) and an `encode` hook for a custom body shape. 2xx is
+  success; 408, 429, 5xx, timeouts and network errors are retryable; any other
+  status is a permanent failure. It never throws, and if its `client` is a
+  `PulseHttpClient` it uses the plain client inside it, so its own requests
+  are never captured.
+
+### Changed
+- Requires `pulse_dev` `^0.3.0`.
+
+### Fixed
+- Docs: the README no longer says `captureBody` records bodies;
+  `PulseHttpClient` never records request or response bodies. Recording
+  failures can no longer affect requests (via `pulse_dev`'s
+  `PulseNetworkObserver.capture`, which now never throws).
+
 ## 0.2.0
 
 ### Changed

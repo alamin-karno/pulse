@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 
+import '../utils/json_reader.dart';
 import 'pulse_user.dart';
 
 /// An immutable snapshot of device and application metadata at the time
@@ -77,6 +78,32 @@ final class PulseContext {
   /// Used as a default when context cannot be collected (e.g., in pure Dart
   /// environments without access to device APIs).
   static const empty = PulseContext();
+
+  /// Reads a context from the map produced by [toJson].
+  ///
+  /// Throws a [FormatException] if [json] is not a JSON object or a field
+  /// has the wrong type.
+  factory PulseContext.fromJson(Map<String, dynamic> json) {
+    final r = JsonReader(
+      JsonReader.asMap(json, 'PulseContext'),
+      'PulseContext',
+    );
+    final user = r.optMap('user');
+    return PulseContext(
+      deviceModel: r.optString('device_model'),
+      deviceManufacturer: r.optString('device_manufacturer'),
+      osName: r.optString('os_name'),
+      osVersion: r.optString('os_version'),
+      appId: r.optString('app_id'),
+      appName: r.optString('app_name'),
+      appVersion: r.optString('app_version'),
+      locale: r.optString('locale'),
+      extra: r.optMap('extra') ?? const {},
+      tags: r.optStringMap('tags') ?? const {},
+      user: user == null ? null : PulseUser.fromJson(user),
+      route: r.optString('route'),
+    );
+  }
 
   /// Returns a copy of this context with its scope — [tags], [user] and
   /// [route] — replaced by the given values (`null` clears [user]/[route]).

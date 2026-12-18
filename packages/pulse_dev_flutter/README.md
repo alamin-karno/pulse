@@ -31,7 +31,7 @@ and exposes the `Pulse` static façade — the single entry point for all SDK fe
 
 ```yaml
 dependencies:
-  pulse_dev_flutter: ^0.2.0
+  pulse_dev_flutter: ^0.3.0
 ```
 
 ---
@@ -52,6 +52,9 @@ void main() async {
       dsn: 'https://your-key@ingest.example.com/your-project-id',
       environment: 'production',
       release: '1.0.0+1',
+      // Where events go. ConsoleTransport prints them while you set things
+      // up; see pulse_http's PulseHttpTransport to send them to an endpoint.
+      transport: ConsoleTransport(output: debugPrint),
     ),
   );
 
@@ -204,6 +207,14 @@ try {
 }
 ```
 
+Errors are grouped by type and the first stack frame from your code; the key is
+sent as the event's `fingerprint`. Pass your own to group differently, for
+example every failure of one call together:
+
+```dart
+Pulse.captureException(e, stackTrace: st, fingerprint: 'dashboard-load');
+```
+
 ### 7. Navigation, lifecycle, tags and user
 
 Add `PulseNavigatorObserver` to record each push/pop/replace/remove as a
@@ -260,10 +271,11 @@ Tap the floating `💚` button to open the inspector. Browse errors, breadcrumbs
 network requests, performance transactions, and SDK status — all offline.
 
 The **Errors** tab groups repeats of the same error into one row with a `×N`
-count. Errors are the same when they have the same type and the same first
-stack frame from your code. Each row shows the culprit widget, its location
-and the route. Tapping a row opens the newest occurrence. This grouping
-happens only in the inspector on the device.
+count. Errors are the same when they have the same `fingerprint`: by default
+the same type and the same first stack frame from your code. Each row shows
+the culprit widget, its location and the route. Tapping a row opens the newest
+occurrence. The fingerprint is sent with the event, so a backend can group the
+same way.
 
 The **Network** tab has a filter bar. Terms are combined with AND:
 
@@ -302,6 +314,30 @@ Pulse.removeEventObserver(observer);
 Observers are called synchronously on the pipeline; keep `onEvent` cheap.
 An exception thrown by an observer is caught and logged, never rethrown.
 
+### 10. Keep unsent events across restarts
+
+Events wait in an in-memory queue until the transport accepts them, so a
+crash or an app kill while offline loses them. To keep them on disk, pass a
+`FilePulseStorage`. Pulse doesn't pick the directory or add a plugin, so get
+one from [`path_provider`](https://pub.dev/packages/path_provider):
+
+```dart
+import 'package:path_provider/path_provider.dart';
+
+final dir = await getApplicationSupportDirectory();
+await Pulse.initialize(
+  PulseConfig(
+    dsn: '...',
+    transport: MyTransport(),
+    storage: FilePulseStorage(directory: '${dir.path}/pulse'),
+  ),
+);
+```
+
+Events left from the previous run are sent when Pulse starts. Only sanitized
+events are written, the file is capped at 1 MiB by default (`maxBytes`), and on
+the web events stay in memory.
+
 ---
 
 ## Configuration Reference
@@ -322,6 +358,8 @@ PulseConfig(
   minLogLevel: BreadcrumbLevel.info,              // lowest Pulse.log level kept
   captureDebugPrint: false,                       // record debugPrint lines
   transport: MyCustomTransport(),                 // custom delivery backend
+  storage: FilePulseStorage(directory: dirPath),  // keep unsent events on disk
+  maxQueueSize: 100,                              // most events kept queued
   sanitizer: MyCustomSanitizer(),                 // custom privacy rules
   logger: MyDebugLogger(),                        // custom SDK logging
   processors: [MyEnrichmentProcessor()],          // event enrichment chain
@@ -358,9 +396,19 @@ of the trail.
 The Pulse SDK **never crashes your application**. Every integration is isolated:
 
 - SDK internal errors are swallowed and optionally logged via `PulseLogger`
-- `FlutterError.onError` is chained — your existing handler is always called
-- `runZonedGuarded` preserves any existing zone error handler
-- The `PulseInspector` is a pure no-op in release mode
+- `Pulse.initialize` never throws: an integration that can't be installed
+  (for example because `WidgetsFlutterBinding.ensureInitialized()` wasn't
+  called first) is logged and left out
+- `FlutterError.onError` is chained — the handler that was there before Pulse
+  is called first, and Pulse still captures the error if it throws. `Pulse.close()`
+  restores it only if no other handler replaced Pulse's in the meantime
+- `Pulse.run` passes every error on to the surrounding zone after capturing
+  it, so it is still printed and reaches other handlers as it would without
+  Pulse. Errors go to the client that is current when they happen
+- Network capture never fails your request: if recording a request goes
+  wrong, the request carries on untouched
+- The `PulseInspector` is a pure no-op in release mode, and keeps your app's
+  text direction
 
 ---
 

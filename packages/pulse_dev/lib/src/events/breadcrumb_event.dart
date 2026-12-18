@@ -18,7 +18,7 @@ enum BreadcrumbLevel {
 /// A [PulseEvent] representing a manual breadcrumb.
 ///
 /// Breadcrumbs record a timeline of notable events that occurred before an
-/// error or exception. They are captured via [Pulse.addBreadcrumb] and
+/// error or exception. They are captured via `Pulse.addBreadcrumb` and
 /// stored in the [BreadcrumbBuffer]. When an [ErrorEvent] or [ExceptionEvent]
 /// is captured, the current buffer contents are attached to it.
 ///
@@ -64,6 +64,36 @@ final class BreadcrumbEvent extends PulseEvent {
     this.data,
     super.schemaVersion,
   }) : super(type: PulseEventType.breadcrumb);
+
+  /// Reads a [BreadcrumbEvent] from the map produced by [toJson].
+  ///
+  /// An unknown `level` reads as [BreadcrumbLevel.info].
+  ///
+  /// Throws a [FormatException] if a required field is missing or has the
+  /// wrong type. See [PulseEvent.fromJson].
+  factory BreadcrumbEvent.fromJson(Map<String, dynamic> json) {
+    final b =
+        _BaseFields.read(json, 'BreadcrumbEvent', PulseEventType.breadcrumb);
+    final r = b.reader;
+    return BreadcrumbEvent(
+      id: b.id,
+      timestamp: b.timestamp,
+      sdkVersion: b.sdkVersion,
+      appVersion: b.appVersion,
+      environment: b.environment,
+      platform: b.platform,
+      context: b.context,
+      schemaVersion: b.schemaVersion,
+      message: r.string('message'),
+      category: r.optString('category'),
+      level: r.optEnum(
+        'level',
+        BreadcrumbLevel.values,
+        fallback: BreadcrumbLevel.info,
+      )!,
+      data: r.optMap('data'),
+    );
+  }
 
   /// Returns a copy of this [BreadcrumbEvent] with [data] replaced, and
   /// [message] replaced too when [sanitizedMessage] is given.

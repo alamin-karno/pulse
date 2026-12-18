@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:pulse_dev/pulse_dev.dart';
+
+part 'src/pulse_http_transport.dart';
 
 /// A wrapper around [http.Client] that automatically captures network requests
 /// and sends them to the Pulse pipeline as [NetworkEvent]s.
@@ -17,6 +20,11 @@ import 'package:pulse_dev/pulse_dev.dart';
 /// ```
 class PulseHttpClient extends http.BaseClient {
   final http.Client _inner;
+
+  /// The network observer that builds and dispatches the [NetworkEvent]s.
+  ///
+  /// Only the method, URL, status, sizes, duration and headers are reported;
+  /// `PulseHttpClient` does not record request or response bodies.
   final PulseNetworkObserver observer;
 
   /// Creates a [PulseHttpClient] wrapping [_inner].

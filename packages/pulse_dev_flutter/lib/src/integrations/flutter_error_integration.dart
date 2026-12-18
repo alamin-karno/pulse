@@ -56,18 +56,40 @@ final class FlutterErrorIntegration {
 
   /// Uninstalls this integration and restores the previous error handler.
   ///
+  /// The previous handler is restored only if `FlutterError.onError` is still
+  /// this integration's: a handler installed after Pulse (by a crash reporter,
+  /// for example) is left in place.
+  ///
   /// Safe to call multiple times — subsequent calls are no-ops.
   void uninstall() {
     if (!_installed) return;
-    FlutterError.onError = _previousHandler;
+    if (FlutterError.onError == _handleError) {
+      FlutterError.onError = _previousHandler;
+    }
     _previousHandler = null;
     _installed = false;
   }
 
   void _handleError(FlutterErrorDetails details) {
-    // Always call the previous handler — do not suppress it.
-    _previousHandler?.call(details);
+    // Call the previous handler first, without suppressing it; capture even
+    // if it throws.
+    try {
+      _previousHandler?.call(details);
+    } finally {
+      try {
+        _capture(details);
+      } catch (error, stackTrace) {
+        _logger.log(
+          PulseLogLevel.error,
+          'Failed to capture a Flutter error.',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+  }
 
+  void _capture(FlutterErrorDetails details) {
     if (details.silent) {
       switch (_silentErrors) {
         case PulseSilentErrorHandling.ignore:

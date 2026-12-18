@@ -29,6 +29,21 @@ class PulseSpan {
     this.status = 'ok',
   });
 
+  /// Reads a span from the map produced by [toJson].
+  ///
+  /// Throws a [FormatException] if a required field is missing or has the
+  /// wrong type.
+  factory PulseSpan.fromJson(Map<String, dynamic> json) {
+    final r = JsonReader(JsonReader.asMap(json, 'PulseSpan'), 'PulseSpan');
+    return PulseSpan(
+      name: r.string('name'),
+      startTime: r.dateTime('start_timestamp'),
+      endTime: r.optDateTime('end_timestamp'),
+      duration: r.optMilliseconds('duration_ms'),
+      status: r.optString('status') ?? 'ok',
+    );
+  }
+
   /// Serializes the span to JSON.
   Map<String, dynamic> toJson() => {
         'name': name,
@@ -71,6 +86,30 @@ class TransactionEvent extends PulseEvent {
     this.status = 'ok',
     this.spans = const [],
   }) : super(type: PulseEventType.transaction);
+
+  /// Reads a [TransactionEvent] from the map produced by [toJson].
+  ///
+  /// Throws a [FormatException] if a required field is missing or has the
+  /// wrong type. See [PulseEvent.fromJson].
+  factory TransactionEvent.fromJson(Map<String, dynamic> json) {
+    final b =
+        _BaseFields.read(json, 'TransactionEvent', PulseEventType.transaction);
+    final r = b.reader;
+    return TransactionEvent(
+      id: b.id,
+      timestamp: b.timestamp,
+      sdkVersion: b.sdkVersion,
+      appVersion: b.appVersion,
+      environment: b.environment,
+      platform: b.platform,
+      context: b.context,
+      schemaVersion: b.schemaVersion,
+      name: r.string('transaction'),
+      duration: r.milliseconds('duration_ms'),
+      status: r.optString('status') ?? 'ok',
+      spans: r.list('spans', PulseSpan.fromJson),
+    );
+  }
 
   @override
   TransactionEvent copyWithContext(PulseContext context) => TransactionEvent(

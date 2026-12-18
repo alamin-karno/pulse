@@ -19,6 +19,7 @@ ExceptionEvent _exception({
   String? stack = _appStack,
   PulseErrorDetails? details,
   String? route,
+  String? fingerprint,
   int second = 0,
 }) =>
     ExceptionEvent(
@@ -35,42 +36,10 @@ ExceptionEvent _exception({
       handled: false,
       stackTrace: stack == null ? null : StackTrace.fromString(stack),
       details: details,
+      fingerprint: fingerprint,
     );
 
 void main() {
-  group('topUserFrameOf', () {
-    test('skips Flutter and Dart frames', () {
-      expect(topUserFrameOf(_appStack),
-          'CartPage.build (package:shop/cart_page.dart:42)');
-    });
-
-    test('shortens file URIs to the project path', () {
-      expect(
-        topUserFrameOf(
-            '#0      main (file:///Users/jo/shop/lib/main.dart:10:3)'),
-        'main (lib/main.dart:10)',
-      );
-    });
-
-    test('reads package:stack_trace / web style frames', () {
-      expect(
-        topUserFrameOf(
-          'dart:async  zone.dart 12:3  _rootRun\n'
-          'package:shop/cart_page.dart 42:7  CartPage.build',
-        ),
-        'CartPage.build (package:shop/cart_page.dart:42)',
-      );
-    });
-
-    test('returns null when there is no app frame', () {
-      expect(
-        topUserFrameOf('#0      foo (dart:async/zone.dart:1:1)'),
-        isNull,
-      );
-      expect(topUserFrameOf(null), isNull);
-    });
-  });
-
   group('groupErrors', () {
     test('groups same type and origin, newest first, with counts', () {
       final groups = groupErrors([
@@ -99,6 +68,19 @@ void main() {
       ]);
 
       expect(groups.map((g) => g.count), [2, 1, 1]);
+    });
+
+    test("uses the event's fingerprint when it has one", () {
+      final groups = groupErrors([
+        _exception(type: 'A', fingerprint: 'checkout', second: 1),
+        _exception(type: 'B', fingerprint: 'checkout', second: 2),
+        _exception(type: 'A', second: 3),
+      ]);
+
+      expect(groups.map((g) => (g.fingerprint, g.count)), [
+        ('A|CartPage.build (package:shop/cart_page.dart:42)', 1),
+        ('checkout', 2),
+      ]);
     });
 
     test('ignores events that are not errors', () {

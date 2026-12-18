@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:pulse_dev/pulse_dev.dart';
 
@@ -5,6 +7,18 @@ import 'package:pulse_dev/pulse_dev.dart';
 /// and sends them to the Pulse pipeline as [NetworkEvent]s.
 ///
 /// Ensure that Pulse is initialized and [observer] is provided.
+///
+/// Add it **first**, before interceptors that retry, refresh tokens or
+/// resolve requests from a cache, so the time it reports covers the whole
+/// request. The start time travels with the request in
+/// [RequestOptions.extra], so it survives `options.copyWith(...)`.
+///
+/// Request and response bodies are passed on only when they are plain JSON
+/// values (strings, numbers, booleans, lists and string-keyed maps of them).
+/// Anything else, such as `FormData`, a stream or raw bytes, is replaced with
+/// a short placeholder like `<FormData>`, so the event can still be sent.
+/// Bodies are only recorded at all when `PulseNetworkConfig.captureBody` is
+/// on.
 ///
 /// ```dart
 /// final dio = Dio();
@@ -17,8 +31,8 @@ class PulseDioInterceptor extends Interceptor {
   /// The network observer that constructs and dispatches [NetworkEvent]s.
   final PulseNetworkObserver observer;
 
-  /// Holds the start time for each request, keyed by the request object.
-  final Map<RequestOptions, DateTime> _startTimes = {};
+  /// The [RequestOptions.extra] key that holds a request's start time.
+  static const String startTimeKey = 'pulse.start_time';
 
   /// Creates a [PulseDioInterceptor] that reports requests to [observer].
   PulseDioInterceptor({required this.observer});
@@ -26,7 +40,7 @@ class PulseDioInterceptor extends Interceptor {
   /// Records the start time for [options] before the request is sent.
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    _startTimes[options] = DateTime.now();
+    options.extra[startTimeKey] = DateTime.now();
     super.onRequest(options, handler);
   }
 
@@ -56,8 +70,21 @@ class PulseDioInterceptor extends Interceptor {
     Response? response,
     DioException? error,
   }) {
-    final startTime = _startTimes.remove(options);
-    if (startTime == null) return;
+    // Reporting must never change the outcome of the app's request.
+    try {
+      _report(options: options, response: response, error: error);
+    } catch (_) {
+      // Swallowed on purpose: see above.
+    }
+  }
+
+  void _report({
+    required RequestOptions options,
+    Response? response,
+    DioException? error,
+  }) {
+    final startTime = options.extra.remove(startTimeKey);
+    if (startTime is! DateTime) return;
 
     final duration = DateTime.now().difference(startTime);
 
@@ -68,8 +95,8 @@ class PulseDioInterceptor extends Interceptor {
     // Convert headers safely
     Map<String, String>? reqHeaders;
     if (options.headers.isNotEmpty) {
-      reqHeaders =
-          options.headers.map((key, value) => MapEntry(key, value.toString()));
+      reqHeaders = options.headers
+          .map((key, value) => MapEntry(key, _headerValue(value)));
     }
 
     Map<String, String>? resHeaders;
@@ -122,10 +149,30 @@ class PulseDioInterceptor extends Interceptor {
       errorCategory: errorCategory,
       requestHeaders: reqHeaders,
       responseHeaders: resHeaders,
-      requestBody: options.data,
-      responseBody: response?.data,
+      requestBody: _jsonBody(options.data),
+      responseBody: _jsonBody(response?.data),
     );
   }
+
+  static String _headerValue(Object? value) =>
+      value is Iterable ? value.join(', ') : value.toString();
+
+  /// [data] if it is a plain JSON value, otherwise a placeholder naming its
+  /// type, so a body that can't be encoded doesn't get the event dropped.
+  static Object? _jsonBody(Object? data) {
+    if (data == null) return null;
+    if (data is TypedData) return '<${data.lengthInBytes} bytes>';
+    return _isJson(data) ? data : '<${data.runtimeType}>';
+  }
+
+  static bool _isJson(Object? value) => switch (value) {
+        null || bool() || String() => true,
+        num() => value.isFinite, // NaN and Infinity aren't valid JSON
+        List<Object?>() => value.every(_isJson),
+        Map<Object?, Object?>() =>
+          value.entries.every((e) => e.key is String && _isJson(e.value)),
+        _ => false,
+      };
 
   String _mapDioErrorType(DioExceptionType type) {
     switch (type) {

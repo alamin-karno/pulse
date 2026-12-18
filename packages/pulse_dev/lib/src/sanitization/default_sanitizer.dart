@@ -38,7 +38,11 @@ import 'pulse_sanitizer.dart';
 ///   (each sanitized as a [BreadcrumbEvent])
 /// - [PulseErrorDetails.context] and [PulseErrorDetails.widget] on errors and
 ///   exceptions, through [PulseSanitizationConfig.stringRedactionPatterns]
+/// - a fingerprint set on an error or exception before the pipeline ran,
+///   through the same patterns
 /// - [NetworkEvent] headers and bodies (see below)
+/// - [TransactionEvent.name] and each [PulseSpan.name], through
+///   [PulseSanitizationConfig.stringRedactionPatterns]
 ///
 /// Free-text fields (error messages, stack traces) are **not** modified by
 /// this sanitizer. Avoid putting sensitive data in error messages.
@@ -59,17 +63,20 @@ import 'pulse_sanitizer.dart';
 ///
 /// ## Custom sanitization
 ///
-/// To extend the default behavior, subclass [DefaultSanitizer]:
+/// [DefaultSanitizer] is `final`. To extend it, wrap it and apply your own
+/// redaction to its result:
 ///
 /// ```dart
-/// final class MySanitizer extends DefaultSanitizer {
-///   MySanitizer(super.config);
+/// final class MySanitizer implements PulseSanitizer {
+///   const MySanitizer({this.base = const DefaultSanitizer()});
+///
+///   final DefaultSanitizer base;
 ///
 ///   @override
 ///   PulseEvent sanitize(PulseEvent event) {
-///     final base = super.sanitize(event);
-///     // Apply additional custom redaction
-///     return base;
+///     final sanitized = base.sanitize(event);
+///     // Apply additional custom redaction to `sanitized`.
+///     return sanitized;
 ///   }
 /// }
 /// ```
@@ -114,20 +121,26 @@ final class DefaultSanitizer implements PulseSanitizer {
           _sanitizeMap(event.properties),
         ),
       BreadcrumbEvent() => _sanitizeBreadcrumb(event),
-      ErrorEvent() => _sanitizeErrorDetails(
-          event.breadcrumbs.isEmpty
-              ? event
-              : event
-                  .copyWithBreadcrumbs(_sanitizeBreadcrumbs(event.breadcrumbs)),
+      ErrorEvent() => _sanitizeFingerprint(
+          _sanitizeErrorDetails(
+            event.breadcrumbs.isEmpty
+                ? event
+                : event.copyWithBreadcrumbs(
+                    _sanitizeBreadcrumbs(event.breadcrumbs),
+                  ),
+          ),
         ),
-      ExceptionEvent() => _sanitizeErrorDetails(
-          event.breadcrumbs.isEmpty
-              ? event
-              : event
-                  .copyWithBreadcrumbs(_sanitizeBreadcrumbs(event.breadcrumbs)),
+      ExceptionEvent() => _sanitizeFingerprint(
+          _sanitizeErrorDetails(
+            event.breadcrumbs.isEmpty
+                ? event
+                : event.copyWithBreadcrumbs(
+                    _sanitizeBreadcrumbs(event.breadcrumbs),
+                  ),
+          ),
         ),
       NetworkEvent() => _sanitizeNetwork(event),
-      _ => event,
+      TransactionEvent() => _sanitizeTransaction(event),
     };
     return _sanitizeScope(sanitized);
   }
@@ -154,6 +167,64 @@ final class DefaultSanitizer implements PulseSanitizer {
       ExceptionEvent() => event.copyWithDetails(sanitized),
       _ => event,
     };
+  }
+
+  /// Runs the string patterns over a fingerprint set before the pipeline.
+  PulseEvent _sanitizeFingerprint(PulseEvent event) {
+    final fingerprint = switch (event) {
+      ErrorEvent(:final fingerprint) => fingerprint,
+      ExceptionEvent(:final fingerprint) => fingerprint,
+      _ => null,
+    };
+    if (fingerprint == null) return event;
+    final sanitized = _sanitizeString(fingerprint);
+    if (sanitized == fingerprint) return event;
+    return switch (event) {
+      ErrorEvent() => event.copyWithFingerprint(sanitized),
+      ExceptionEvent() => event.copyWithFingerprint(sanitized),
+      _ => event,
+    };
+  }
+
+  /// Runs the string patterns over transaction and span names, which can
+  /// carry ids or paths.
+  TransactionEvent _sanitizeTransaction(TransactionEvent event) {
+    if (config.stringRedactionPatterns.isEmpty) return event;
+    final name = _sanitizeString(event.name);
+    var changed = name != event.name;
+    final spans = <PulseSpan>[];
+    for (final span in event.spans) {
+      final spanName = _sanitizeString(span.name);
+      if (spanName == span.name) {
+        spans.add(span);
+        continue;
+      }
+      changed = true;
+      spans.add(
+        PulseSpan(
+          name: spanName,
+          startTime: span.startTime,
+          endTime: span.endTime,
+          duration: span.duration,
+          status: span.status,
+        ),
+      );
+    }
+    if (!changed) return event;
+    return TransactionEvent(
+      id: event.id,
+      timestamp: event.timestamp,
+      sdkVersion: event.sdkVersion,
+      appVersion: event.appVersion,
+      environment: event.environment,
+      platform: event.platform,
+      context: event.context,
+      name: name,
+      duration: event.duration,
+      schemaVersion: event.schemaVersion,
+      status: event.status,
+      spans: spans,
+    );
   }
 
   BreadcrumbEvent _sanitizeBreadcrumb(BreadcrumbEvent event) {

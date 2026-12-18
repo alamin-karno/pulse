@@ -10,6 +10,7 @@ import '../pipeline/event_processor.dart';
 import '../sanitization/default_sanitizer.dart';
 import '../sanitization/pulse_sanitization_config.dart';
 import '../sanitization/pulse_sanitizer.dart';
+import '../storage/file_pulse_storage.dart' show FilePulseStorage;
 import '../storage/in_memory_pulse_storage.dart';
 import '../storage/pulse_storage.dart';
 import '../transport/no_op_transport.dart';
@@ -30,7 +31,7 @@ enum PulseSilentErrorHandling {
 
 /// Immutable configuration for the Pulse SDK.
 ///
-/// Pass a [PulseConfig] instance to [Pulse.initialize] before capturing
+/// Pass a [PulseConfig] instance to `Pulse.initialize` before capturing
 /// any events. All fields have sensible defaults for production use.
 ///
 /// ```dart
@@ -43,23 +44,14 @@ enum PulseSilentErrorHandling {
 /// );
 /// ```
 ///
-/// ## DSN format
-///
-/// The [dsn] must be a URL of the form:
-/// `https://{public-key}@{host}/{project-id}`
-///
-/// Examples:
-/// - `https://abc123@ingest.pulse.dev/42`
-/// - `https://abc123@localhost:8080/1` (self-hosted)
+/// Where events go is decided by [transport] alone, not by [dsn].
 @immutable
 final class PulseConfig {
-  /// The Data Source Name identifying where events are sent.
+  /// An identifier for where events are sent.
   ///
-  /// Must be a URL of the form `https://{key}@{host}/{project-id}`.
-  /// Parsed by the active [PulseTransport] implementation.
-  ///
-  /// When using [NoOpTransport] (the default), this field is accepted but
-  /// not used for any network requests.
+  /// Pulse and its built-in transports do not read it: events go wherever
+  /// [transport] sends them (for example `PulseHttpTransport(endpoint: ...)`).
+  /// A custom transport may read it, but no format is enforced.
   final String dsn;
 
   /// The deployment environment for captured events.
@@ -74,11 +66,10 @@ final class PulseConfig {
   /// e.g., `'1.2.3+45'`. Used to correlate events with specific releases.
   final String? release;
 
-  /// Whether the SDK should emit verbose diagnostic output.
+  /// Reserved for verbose diagnostic output.
   ///
-  /// When `true`, the SDK logs internal pipeline events. This is useful
-  /// during integration but should be disabled in production.
-  /// Defaults to `false`.
+  /// Currently has no effect: internal diagnostics go to [logger], so pass a
+  /// [PulseLogger] to see them. Defaults to `false`.
   final bool debug;
 
   /// Whether the SDK is active.
@@ -103,8 +94,9 @@ final class PulseConfig {
 
   /// The local storage used to queue events.
   ///
-  /// Defaults to [InMemoryPulseStorage]. Provide a persistent implementation
-  /// to ensure events survive application restarts.
+  /// Defaults to [InMemoryPulseStorage]. Use [FilePulseStorage] (or your own
+  /// persistent implementation) so events survive application restarts;
+  /// events left from a previous run are sent when Pulse starts.
   final PulseStorage? storage;
 
   /// The maximum number of events to hold in the queue.
@@ -149,7 +141,7 @@ final class PulseConfig {
   /// Whether to automatically capture unhandled Dart errors and exceptions.
   ///
   /// When `true`, the SDK wraps the app in a `runZonedGuarded` zone via
-  /// [Pulse.run] and captures any unhandled errors. Defaults to `true`.
+  /// `Pulse.run` and captures any unhandled errors. Defaults to `true`.
   final bool captureUnhandledErrors;
 
   /// Whether to automatically capture Flutter framework errors.

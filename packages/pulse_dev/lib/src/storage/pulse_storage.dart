@@ -1,17 +1,22 @@
 import '../events/pulse_event.dart';
+import 'file_pulse_storage.dart' show FilePulseStorage;
+import 'in_memory_pulse_storage.dart' show InMemoryPulseStorage;
 
 /// Defines the contract for persisting [PulseEvent]s on the device.
 ///
 /// Storage enables offline event queuing: events captured when the transport
 /// is unavailable are stored locally and retried when connectivity is restored.
 ///
-/// ## Note
+/// Pulse ships two implementations:
 ///
-/// No implementation is provided in Phase 1. This interface is defined early
-/// so that the [EventPipeline] architecture accommodates persistence without
-/// requiring structural refactoring in future phases.
+/// - [InMemoryPulseStorage] — the default; events are lost when the app
+///   exits.
+/// - [FilePulseStorage] — keeps events in a file so they survive a restart
+///   or crash.
 ///
-/// Implementations will be added in Phase 3 (offline queue support).
+/// Implement this interface to store events elsewhere (a database, for
+/// example). Stored events can be serialized with [PulseEvent.toJson] and
+/// read back with [PulseEvent.tryFromJson].
 ///
 /// ## Implementing custom storage
 ///

@@ -19,11 +19,12 @@ which builds on this package and provides the `Pulse` static API.
 
 - 📦 **Typed event model** — `ErrorEvent`, `ExceptionEvent`, `BreadcrumbEvent`, `CustomEvent`, `NetworkEvent`, `TransactionEvent`
 - 🔀 **Composable pipeline** — pluggable `EventProcessor` chain → sanitizer → transport
+- 🧩 **Error grouping** — every error and exception carries a `fingerprint` (type + first app stack frame), so any transport or backend can group repeats
 - 🔒 **Privacy-first sanitization** — recursive PII redaction for 20+ sensitive key patterns out of the box
 - 🌐 **Network monitoring** — framework-agnostic `PulseNetworkObserver`; adapters for `dio` and `package:http` sold separately
 - ⚡ **Performance tracking** — transactions, spans, and slow operation detection
-- 💾 **Offline queue** — FIFO event queue with exponential backoff, configurable retry, and expiration
-- 🔌 **Pluggable transport** — implement `PulseTransport` to send events anywhere
+- 💾 **Offline queue** — FIFO event queue that retries with exponential backoff and drops breadcrumbs before errors when full
+- 🔌 **Pluggable transport** — `ConsoleTransport` for development, `PulseHttpTransport` (in `pulse_http`) for any JSON endpoint, or implement `PulseTransport` to send events anywhere
 - 🧪 **Fully testable** — injectable `Clock`, `IdGenerator`, `PulseTransport`, and `PulseStorage`
 
 ---
@@ -32,7 +33,7 @@ which builds on this package and provides the `Pulse` static API.
 
 ```yaml
 dependencies:
-  pulse_dev: ^0.2.0
+  pulse_dev: ^0.3.0
 ```
 
 For Flutter projects, use `pulse_dev_flutter` instead — it re-exports everything from this package.
@@ -75,9 +76,28 @@ try {
 
 ---
 
+## Built-in Transports
+
+Without a transport, events are captured but go nowhere (`NoOpTransport`).
+Two ready-made transports ship with Pulse:
+
+- **`ConsoleTransport`** (this package) prints a one-line summary of each event,
+  useful while setting Pulse up. Pass `includeJson: true` to also print the full
+  event, and `output:` to redirect the lines (in Flutter, `debugPrint`).
+
+  ```dart
+  PulseConfig(dsn: '...', transport: const ConsoleTransport())
+  ```
+
+- **`PulseHttpTransport`** (in [`pulse_http`](https://pub.dev/packages/pulse_http))
+  POSTs each event as JSON to an endpoint you choose, and tells the queue
+  whether to retry from the response status.
+
+---
+
 ## Custom Transport
 
-Implement `PulseTransport` to deliver events to your backend:
+Implement `PulseTransport` to deliver events anywhere else:
 
 ```dart
 import 'dart:convert';
@@ -119,6 +139,52 @@ final class MyHttpTransport implements PulseTransport {
   Future<void> close() async {}
 }
 ```
+
+---
+
+## Reading Events Back
+
+`toJson()` has a matching `PulseEvent.fromJson`, which returns the right
+subtype for the stored `type`. Use it to read events you saved yourself, for
+example in a custom `PulseStorage` or a transport that buffers to disk:
+
+```dart
+final json = jsonEncode(event.toJson());
+
+// Later:
+final restored = PulseEvent.fromJson(jsonDecode(json) as Map<String, dynamic>);
+
+// Skips corrupt or unknown records instead of throwing:
+final maybe = PulseEvent.tryFromJson(jsonDecode(json));
+```
+
+`fromJson` throws a `FormatException` naming the bad field. Durations keep
+whole milliseconds, and stack traces come back as `StackTrace.fromString`.
+
+---
+
+## Persistent Offline Storage
+
+By default the queue is in memory, so events that haven't been sent are lost
+when the app exits. `FilePulseStorage` keeps them in a file instead, and Pulse
+sends whatever is left from the last run when it starts:
+
+```dart
+PulseConfig(
+  dsn: '...',
+  transport: MyHttpTransport(...),
+  storage: FilePulseStorage(directory: '/path/to/app/data/pulse'),
+)
+```
+
+- You choose the directory; it's created on first write. In Flutter, use one
+  from `path_provider` (see the `pulse_dev_flutter` README).
+- Only sanitized events are stored. Lines that can't be read back are skipped.
+- The file is capped by `maxBytes` (default 1 MiB), dropping the oldest events
+  first; `PulseConfig.maxQueueSize` still caps the number of events.
+- It never throws: if the disk fails, events stay in memory for that run.
+- On the web there is no file system: `FilePulseStorage.isSupported` is
+  `false` and events are kept in memory only.
 
 ---
 
@@ -170,6 +236,36 @@ final class EnvironmentTagProcessor implements EventProcessor {
   }
 }
 ```
+
+---
+
+## Error Grouping
+
+Every `ErrorEvent` and `ExceptionEvent` that leaves the pipeline has a
+`fingerprint`: a key shared by events caused by the same problem. By default it
+is the type plus the first stack frame from app code, for example
+`StateError|CartPage.build (package:shop/cart_page.dart:42)`. Without an app
+frame it falls back to the culprit widget's location, then to the message's
+first line. The default is computed after sanitization; `PulseFingerprint.compute`
+gives the same key for an event that has none.
+
+To group differently, set the fingerprint before the pipeline runs, from a
+processor:
+
+```dart
+final class GroupTimeouts implements EventProcessor {
+  @override
+  PulseEvent? process(PulseEvent event) => switch (event) {
+        ExceptionEvent(exceptionType: 'TimeoutException') =>
+          event.copyWithFingerprint('timeouts'),
+        _ => event,
+      };
+}
+```
+
+or, in Flutter, with `Pulse.captureException(e, stackTrace: st, fingerprint: 'timeouts')`.
+A fingerprint you set is kept; `DefaultSanitizer` runs its
+`stringRedactionPatterns` over it.
 
 ---
 
