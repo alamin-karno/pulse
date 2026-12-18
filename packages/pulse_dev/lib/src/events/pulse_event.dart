@@ -37,11 +37,12 @@ const String kPulseSdkVersion = '0.2.0';
 ///
 /// | Type | Class | Captured via |
 /// |------|-------|--------------|
-/// | `error` | [ErrorEvent] | [Pulse.captureError] |
-/// | `exception` | [ExceptionEvent] | [Pulse.captureException] |
-/// | `breadcrumb` | [BreadcrumbEvent] | [Pulse.addBreadcrumb] |
-/// | `custom` | [CustomEvent] | [Pulse.track] |
-/// | `network` | [NetworkEvent] | [Pulse.network] |
+/// | `error` | [ErrorEvent] | `Pulse.captureError` |
+/// | `exception` | [ExceptionEvent] | `Pulse.captureException` |
+/// | `breadcrumb` | [BreadcrumbEvent] | `Pulse.addBreadcrumb` |
+/// | `custom` | [CustomEvent] | `Pulse.track` |
+/// | `network` | [NetworkEvent] | `PulseHttpClient`, `PulseDioInterceptor` |
+/// | `transaction` | [TransactionEvent] | `Pulse.startTransaction` |
 ///
 /// ## Serialization
 ///

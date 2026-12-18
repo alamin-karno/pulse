@@ -18,7 +18,7 @@ enum BreadcrumbLevel {
 /// A [PulseEvent] representing a manual breadcrumb.
 ///
 /// Breadcrumbs record a timeline of notable events that occurred before an
-/// error or exception. They are captured via [Pulse.addBreadcrumb] and
+/// error or exception. They are captured via `Pulse.addBreadcrumb` and
 /// stored in the [BreadcrumbBuffer]. When an [ErrorEvent] or [ExceptionEvent]
 /// is captured, the current buffer contents are attached to it.
 ///

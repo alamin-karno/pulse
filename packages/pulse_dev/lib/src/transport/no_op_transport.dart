@@ -12,7 +12,8 @@ import 'pulse_transport.dart';
 /// **Use cases:**
 /// - Development environments where you do not yet have a backend.
 /// - Test environments where you want to verify SDK behavior without
-///   network calls (prefer [CapturingTransport] in tests to inspect events).
+///   network calls (in tests, prefer a transport that records the events it
+///   receives, so you can inspect them).
 /// - Explicitly opting out of event delivery.
 ///
 /// For production use, provide a real transport implementation:

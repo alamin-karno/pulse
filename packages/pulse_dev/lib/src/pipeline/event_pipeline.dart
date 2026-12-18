@@ -24,7 +24,8 @@ import 'event_processor.dart';
 ///
 /// 1. **Processors** — Applied in order. Any processor may drop the event by
 ///    returning `null`. A processor that throws is logged and skipped; the
-///    pre-processor event continues.
+///    event continues as it was before that processor, keeping the changes
+///    of the processors that ran earlier.
 /// 2. **Sanitizer** — Mandatory privacy gate. If the sanitizer throws, the
 ///    event is **dropped** and not transported to prevent sending unsanitized
 ///    data.
@@ -135,12 +136,12 @@ final class EventPipeline {
         _logger.log(
           PulseLogLevel.warning,
           'Processor ${processor.runtimeType} threw — '
-          'continuing with pre-processor event.',
+          'continuing with the event as it was before this processor.',
           error: error,
           stackTrace: stackTrace,
         );
-        // Continue with the event as it was before this processor ran.
-        current = event;
+        // `current` still holds the event from before this processor ran, so
+        // the work of earlier processors (redaction, for example) is kept.
       }
     }
 
@@ -225,7 +226,7 @@ final class EventPipeline {
 
   /// Closes the pipeline by flushing the transport.
   ///
-  /// Call this during SDK shutdown via [Pulse.close].
+  /// Call this during SDK shutdown via `Pulse.close`.
   Future<void> close() async {
     await _queue.close();
   }

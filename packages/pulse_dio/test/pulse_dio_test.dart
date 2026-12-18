@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:pulse_dev/pulse_dev.dart';
 import 'package:pulse_dio/pulse_dio.dart';
@@ -72,6 +74,89 @@ void main() {
       expect(event.statusCode, equals(500));
       expect(event.success, isFalse);
       expect(event.errorCategory, equals('server'));
+    });
+
+    test('still reports when a later interceptor replaces the options',
+        () async {
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) => handler.next(
+            options.copyWith(headers: {...options.headers, 'x-auth': 't'}),
+          ),
+        ),
+      );
+
+      await dio.get('https://api.example.com/users');
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      expect(transport.events, hasLength(1));
+    });
+  });
+
+  group('PulseDioInterceptor bodies and headers', () {
+    late SpyTransport transport;
+    late Dio dio;
+
+    setUp(() {
+      transport = SpyTransport();
+      final config = PulseConfig(
+        dsn: 'unused',
+        transport: transport,
+        network: const PulseNetworkConfig(
+          captureBody: true,
+          captureHeaders: true,
+        ),
+      );
+      final observer = PulseNetworkObserver(
+        config: config,
+        pipeline: EventPipeline.fromConfig(config),
+        platform: PulsePlatform.dart,
+        context: const PulseContext(),
+      );
+      dio = Dio()
+        ..httpClientAdapter = _MockHttpClientAdapter()
+        ..interceptors.add(PulseDioInterceptor(observer: observer));
+    });
+
+    test('a body that is not JSON becomes a placeholder, not a lost event',
+        () async {
+      await dio.post(
+        'https://api.example.com/users',
+        data: FormData.fromMap({'name': 'jo'}),
+      );
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      final event = transport.events.single as NetworkEvent;
+      expect(event.requestBody, '<FormData>');
+      expect(event.responseBody, {'status': 'ok'});
+    });
+
+    test('raw bytes become a byte count', () async {
+      await dio.post(
+        'https://api.example.com/users',
+        data: Uint8List(3),
+      );
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      expect(
+        (transport.events.single as NetworkEvent).requestBody,
+        '<3 bytes>',
+      );
+    });
+
+    test('list header values are joined, not printed as a list', () async {
+      await dio.get(
+        'https://api.example.com/users',
+        options: Options(headers: {
+          'accept': ['application/json', 'text/plain'],
+        }),
+      );
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      expect(
+        (transport.events.single as NetworkEvent).requestHeaders?['accept'],
+        'application/json, text/plain',
+      );
     });
   });
 }

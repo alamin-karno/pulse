@@ -98,7 +98,8 @@ here touches cloud work (Phases 9+).
    `Pulse.captureError(fingerprint:)` or from a processor, and the inspector
    groups by it. Not done: normalizing variable parts of messages (ids,
    numbers) in the message fallback — left to a backend or a processor.
-5. **1.0 readiness review** — **Review done; fixes not started.** Findings and
+5. **1.0 readiness review** — **Review done; robustness and doc fixes done
+   (Unreleased); API decisions open.** Findings and
    the decisions needed are in [`1.0-readiness.md`](1.0-readiness.md). Proposed
    path: non-breaking robustness and doc fixes in 0.3.0, the breaking API cleanup
    in 0.4.0 as the release candidate, then 1.0.0 with no API changes.

@@ -43,6 +43,29 @@
 - `DefaultSanitizer` runs `stringRedactionPatterns` over a fingerprint that
   was set before the pipeline.
 
+### Fixed
+- A processor that throws no longer undoes the processors before it: the
+  event continues as it was just before the failing processor, so earlier
+  redaction is kept.
+- `EventQueue`: an event stored while a flush is running is sent when that
+  flush ends, instead of waiting for the next event; after a retryable
+  failure the queue retries by itself when the backoff ends; `close()` waits
+  for a running flush, so no event is sent twice, and a transport that throws
+  on `close()` no longer reaches the caller; when the queue is full,
+  standalone breadcrumbs are dropped before other events.
+- `PulseNetworkObserver.capture` never throws, so a failure while recording a
+  request can't affect the app's request.
+- `PulseNetworkConfig.redactQueryParameters` matches keys case-insensitively
+  (`{'apiKey'}` now redacts `apikey` and `APIKEY`), and uses
+  `PulseSanitizationConfig.redactedValue` instead of a fixed `[REDACTED]`.
+- `DefaultSanitizer` runs `stringRedactionPatterns` over transaction and span
+  names, which it skipped before.
+- Docs: doc links to the Flutter `Pulse` class (23 dartdoc warnings) are now
+  code spans; `PulseConfig.dsn` and `debug` say they are not read; the
+  `DefaultSanitizer` docs show wrapping instead of subclassing a `final`
+  class; `stringRedactionPatterns` lists what it covers; other references to
+  things that don't exist were removed.
+
 ## 0.2.0
 
 ### Added

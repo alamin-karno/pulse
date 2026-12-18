@@ -45,8 +45,10 @@ abstract final class Pulse {
 
   /// Initializes the Pulse SDK with the given [config].
   ///
-  /// Must be called before [WidgetsFlutterBinding.ensureInitialized] has
-  /// been called. Call this once at the start of your `main` function.
+  /// Call it once at the start of your `main` function, **after**
+  /// [WidgetsFlutterBinding.ensureInitialized]. Never throws: if setup fails,
+  /// the failure is logged and the SDK stays uninitialized, and an
+  /// integration that can't be installed is logged and left out.
   ///
   /// Calling [initialize] when [isInitialized] is `true` logs a warning
   /// and returns immediately without re-initializing.
@@ -68,7 +70,17 @@ abstract final class Pulse {
       return;
     }
 
-    _client = PulseClient.create(config);
+    try {
+      _client = PulseClient.create(config);
+    } catch (error, stackTrace) {
+      config.logger.log(
+        PulseLogLevel.error,
+        'Pulse.initialize() failed; the SDK stays uninitialized.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return;
+    }
 
     config.logger.log(
       PulseLogLevel.info,
@@ -285,10 +297,7 @@ abstract final class Pulse {
   /// Returns a No-Op transaction if the SDK is uninitialized, disabled,
   /// or if the transaction is dropped due to sampling configuration.
   static PulseTransaction startTransaction(String name) {
-    if (_client == null || !isInitialized) {
-      return PulseTransaction.noOp(name);
-    }
-    return _client!.startTransaction(name);
+    return _client?.startTransaction(name) ?? PulseTransaction.noOp(name);
   }
 
   /// Runs [body] inside a zone that captures unhandled errors.
@@ -300,10 +309,14 @@ abstract final class Pulse {
   /// Pulse.run(() => runApp(const MyApp()));
   /// ```
   ///
-  /// This method is safe to call before [initialize] — unhandled errors
-  /// will be captured if the SDK initializes before they occur.
+  /// Each error is sent to the client that is current when it happens, so
+  /// errors are captured once [initialize] has completed, even if [run] was
+  /// called first, and go to the new client after [close] and a new
+  /// [initialize]. After capturing, the error is passed on to the
+  /// surrounding zone, so it is still printed and reaches any other handler,
+  /// as it would without Pulse.
   static void run(void Function() body) {
-    ZoneErrorIntegration.run(body, _client);
+    ZoneErrorIntegration.run(body, () => _client);
   }
 
   /// The network observer, used by adapters to dispatch [NetworkEvent]s.
@@ -329,8 +342,9 @@ abstract final class Pulse {
   /// capture methods become no-ops. You may re-initialize by calling
   /// [initialize] again.
   static Future<void> close() async {
-    await _client?.close();
+    final client = _client;
     _client = null;
+    await client?.close();
   }
 
   /// The underlying [PulseClient], exposed for advanced testing only.

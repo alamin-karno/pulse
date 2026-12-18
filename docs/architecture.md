@@ -87,6 +87,18 @@ only redacted data is ever stored. Two `PulseStorage` implementations ship in
 `EventPipeline.fromConfig` calls `EventQueue.flushStored()` on startup, so events
 left from a previous run are sent without waiting for a new event.
 
+Delivery rules:
+
+- One flush runs at a time. A flush asked for while one runs is queued behind
+  it, so events stored mid-flush are not left waiting for the next capture.
+- A `retryableFailure` stops the flush and starts an exponential backoff (1 s,
+  doubling, capped at 60 s); a timer retries when it ends. `permanentFailure`
+  drops the event.
+- Over `PulseConfig.maxQueueSize`, standalone breadcrumbs are dropped before
+  other events, oldest first.
+- `close()` waits for a running flush, makes one last attempt (unless backing
+  off), then closes the transport.
+
 ## Privacy
 
 Sanitization is architecturally mandatory, not a configuration toggle:

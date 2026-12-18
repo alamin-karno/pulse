@@ -40,6 +40,27 @@ void main() {
     expect(find.text('Network'), findsOneWidget);
   });
 
+  testWidgets('PulseInspector keeps the app right-to-left',
+      (WidgetTester tester) async {
+    late TextDirection seen;
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: PulseInspector.builder()(context, child),
+        ),
+        home: Builder(
+          builder: (context) {
+            seen = Directionality.of(context);
+            return const Scaffold(body: Text('مرحبا'));
+          },
+        ),
+      ),
+    );
+
+    expect(seen, TextDirection.rtl);
+  });
+
   testWidgets('PulseInspector respects enabled flag',
       (WidgetTester tester) async {
     await tester.pumpWidget(

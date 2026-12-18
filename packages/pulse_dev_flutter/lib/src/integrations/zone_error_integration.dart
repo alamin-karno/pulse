@@ -26,19 +26,28 @@ import 'flutter_error_integration.dart' show FlutterErrorIntegration;
 abstract final class ZoneErrorIntegration {
   /// Runs [body] inside a `runZonedGuarded` zone that captures unhandled errors.
   ///
-  /// Any uncaught [Object] that escapes [body] is forwarded to [client] as
-  /// an unhandled exception. [client] may be `null` if the SDK is not yet
-  /// initialized — in that case errors are silently dropped.
-  static void run(void Function() body, PulseClient? client) {
+  /// Any uncaught [Object] that escapes [body] is sent, as an unhandled
+  /// exception, to the client [client] returns at that moment (nothing is
+  /// captured while it returns `null`). The error is then passed on to the
+  /// surrounding zone, so it is printed and handled as it would be without
+  /// Pulse.
+  static void run(void Function() body, PulseClient? Function() client) {
     runZonedGuarded(
       body,
       (error, stackTrace) {
-        client?.captureException(
-          error,
-          stackTrace: stackTrace,
-          handled: false,
-          details: const PulseErrorDetails(source: PulseErrorSource.zone),
-        );
+        try {
+          client()?.captureException(
+            error,
+            stackTrace: stackTrace,
+            handled: false,
+            details: const PulseErrorDetails(source: PulseErrorSource.zone),
+          );
+        } catch (_) {
+          // Capturing must not change what happens to the error.
+        }
+        // This handler runs in the surrounding zone: hand the error back to
+        // it instead of swallowing it.
+        Zone.current.handleUncaughtError(error, stackTrace);
       },
     );
   }

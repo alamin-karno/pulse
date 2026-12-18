@@ -104,8 +104,11 @@ class _PulseInspectorState extends State<PulseInspector> {
       return widget.child;
     }
 
+    // Keep the app's own text direction (RTL apps stay RTL). The fallback
+    // only applies when the inspector sits above `MaterialApp`, where no
+    // direction is set yet; the app's localizations set their own below.
     return Directionality(
-      textDirection: TextDirection.ltr,
+      textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
       child: Stack(
         children: [
           widget.child,

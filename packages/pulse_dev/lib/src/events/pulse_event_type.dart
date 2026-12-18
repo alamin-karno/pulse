@@ -10,21 +10,21 @@ enum PulseEventType {
   /// An unhandled Dart [Error] (e.g., `AssertionError`, `RangeError`).
   ///
   /// Errors are typically programming mistakes that should not be caught in
-  /// production. Captured via [Pulse.captureError].
+  /// production. Captured via `Pulse.captureError`.
   error,
 
   /// A caught or uncaught [Exception] or arbitrary thrown [Object].
   ///
-  /// Captured via [Pulse.captureException].
+  /// Captured via `Pulse.captureException`.
   exception,
 
-  /// A manual breadcrumb added via [Pulse.addBreadcrumb].
+  /// A manual breadcrumb added via `Pulse.addBreadcrumb`.
   ///
   /// Breadcrumbs record what happened before an error or exception to
   /// provide context during debugging.
   breadcrumb,
 
-  /// A custom analytics-style event captured via [Pulse.track].
+  /// A custom analytics-style event captured via `Pulse.track`.
   custom,
 
   /// A network request/response captured via [PulseNetworkObserver].

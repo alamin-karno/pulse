@@ -7,7 +7,7 @@ part of 'pulse_event.dart';
 /// production. They are distinguished from [ExceptionEvent] to allow
 /// downstream consumers to route and prioritize them differently.
 ///
-/// Captured via [Pulse.captureError] or automatically when
+/// Captured via `Pulse.captureError` or automatically when
 /// [PulseConfig.captureUnhandledErrors] is `true`.
 ///
 /// See also:

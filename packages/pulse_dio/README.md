@@ -100,6 +100,17 @@ PulseConfig(
 > `X-Api-Key`, and any header whose name looks like a token or secret) and
 > sensitive fields in map, JSON and form-encoded bodies before the event
 > reaches the transport or the Debug Inspector.
+>
+> Only plain JSON bodies (strings, numbers, booleans, lists and string-keyed
+> maps) are recorded as they are. `FormData`, streams and other objects are
+> recorded as a placeholder such as `<FormData>`, and raw bytes as
+> `<N bytes>`.
+
+> [!TIP]
+> Add `PulseDioInterceptor` **before** interceptors that retry, refresh
+> tokens or answer from a cache, so the reported duration covers the whole
+> request. The start time is kept in `RequestOptions.extra`, so it survives
+> `options.copyWith(...)` in later interceptors.
 
 ---
 
